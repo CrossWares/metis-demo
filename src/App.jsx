@@ -1,21 +1,25 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "./supabaseClient";
 
+// Legacy token names kept so existing components keep working, but every value now belongs to the new design language:
+// cobalt accent (human), green = healthy (thing), cool grays for text and lines.
 const C = {
-  strong:   "#534AB7",
-  mid:      "#AFA9EC",
-  weak:     "#C8EDE3",
-  human:    "#5DB99A",
-  thing:    "#6C5CE7",
-  critical: "#DC2626",
+  strong:   "#1B43D6",
+  mid:      "#8FA8F0",
+  weak:     "#DCE6FD",
+  human:    "#2257F0",
+  thing:    "#22A06B",
+  critical: "#D92D20",
   warning:  "#D97706",
   bg:       "#F2F5FA",
   bgCard:   "#FFFFFF",
-  border:   "#E2E2E2",
-  text:     "#333333",
-  textMid:  "#717171",
-  textWeak: "#A3A3A3",
+  border:   "#DCE3EE",
+  text:     "#0D1530",
+  textMid:  "#4A5570",
+  textWeak: "#7A86A0",
 };
+// One typeface across the whole app (Inter; Noto Sans JP only as a fallback for Japanese project data)
+const FONT = "'Inter','Noto Sans JP',sans-serif";
 const scoreColor = (v) => v >= 70 ? C.thing : v >= 40 ? C.warning : C.critical;
 // 内部データは100点満点のまま、表示のみ10点満点(小数第1位)に変換
 const to10 = (v) => (v / 10).toFixed(1);
@@ -451,13 +455,13 @@ const INITIAL_PROJECTS = [
 ];
 
 const STATUS = {
-  critical: { label: "Action needed", color: C.critical, bg: "#FEF2F2", border: "#FCA5A5" },
-  warn:     { label: "Caution",   color: C.warning,  bg: "#FFFBEB", border: "#FCD34D" },
-  healthy:  { label: "Healthy",   color: C.thing,    bg: "#EAF8F3", border: "#A8DECE" },
+  critical: { label: "Action needed", color: C.critical, bg: "#FDE7E4", border: "#F6CBC5" },
+  warn:     { label: "Caution",   color: C.warning,  bg: "#FFF1D6", border: "#F5DDA6" },
+  healthy:  { label: "Healthy",   color: C.thing,    bg: "#E4EBFD", border: "#BFE5D2" },
 };
 const AXIS = {
-  S: { label: "Static",  color: C.thing, bg: "#EEEDFB" },
-  D: { label: "Dynamic", color: C.human, bg: "#EAF8F3" },
+  S: { label: "Static",  color: "#2257F0", bg: "#E5EFFD" },
+  D: { label: "Dynamic", color: "#0F9C98", bg: "#E0F4F4" },
 };
 
 function Sparkline({ data, color, w = 80, h = 28 }) {
@@ -483,14 +487,14 @@ function ScoreRing({ value, size = 60, color, sublabel, textColor, displayValue 
   return (
     <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
       <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={C.border} strokeWidth={6} />
-        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={6}
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={NX.canvas} strokeWidth={7} />
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke={color} strokeWidth={7}
           strokeDasharray={`${dash} ${circ - dash}`} strokeLinecap="round"
           style={{ transition: "stroke-dasharray 0.8s ease" }} />
       </svg>
       <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-        <span style={{ fontSize: size * 0.27, fontWeight: 700, color: textColor || C.textMid, lineHeight: 1, fontFamily: "'DM Mono', monospace" }}>{shown}</span>
-        {sublabel && <span style={{ fontSize: 7.5, color: C.textWeak, marginTop: 1 }}>{sublabel}</span>}
+        <span style={{ fontSize: size * 0.27, fontWeight: 700, color: textColor || C.textMid, lineHeight: 1, fontFamily: FONT }}>{shown}</span>
+        {sublabel && <span style={{ fontSize: 10, color: C.textWeak, marginTop: 1 }}>{sublabel}</span>}
       </div>
     </div>
   );
@@ -498,7 +502,7 @@ function ScoreRing({ value, size = 60, color, sublabel, textColor, displayValue 
 
 function Bar({ value, color, height = 4 }) {
   return (
-    <div style={{ height, background: C.border, borderRadius: 99, overflow: "hidden" }}>
+    <div style={{ height, background: NX.canvas, borderRadius: 99, overflow: "hidden" }}>
       <div style={{ height: "100%", width: `${value}%`, background: color, borderRadius: 99, transition: "width 0.8s ease" }} />
     </div>
   );
@@ -510,29 +514,27 @@ function AxisBlock({ axis, scores, items }) {
   const vals = Object.values(safeScores);
   const avg = vals.length ? Math.round(vals.reduce((a, v) => a + v, 0) / vals.length) : 0;
   return (
-    <div style={{ flex: 1, background: NX.card, border: `1px solid ${NX.line}`, borderRadius: 24, padding: "18px 22px" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 12 }}>
+    <div style={{ flex: 1, background: NX.card, border: `1px solid ${NX.line}`, borderRadius: 24, padding: "22px 26px", fontFamily: FONT }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 3 }}>
-            <div style={{ width: 3, height: 14, background: ax.color, borderRadius: 2 }} />
-            <span style={{ fontSize: 13, fontWeight: 700, color: ax.color, fontFamily: "'DM Mono', monospace", letterSpacing: "0.08em" }}>
-              {axis === "S" ? "STATIC AXIS" : "DYNAMIC AXIS"}
-            </span>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4 }}>
+            <span style={{ width: 10, height: 10, borderRadius: 999, background: ax.color }} />
+            <span style={{ fontSize: 17, fontWeight: 700, color: NX.text }}>{axis === "S" ? "Static axis" : "Dynamic axis"}</span>
           </div>
-          <div style={{ fontSize: 11, color: C.textMid }}>{axis === "S" ? "Planning & control" : "Organization & people"}</div>
+          <div style={{ fontSize: 13, color: NX.sub }}>{axis === "S" ? "Planning & control" : "Organization & people"}</div>
         </div>
-        <ScoreRing value={avg} displayValue={to10(avg)} size={48} color={ax.color} textColor={C.text} sublabel="avg" />
+        <ScoreRing value={avg} displayValue={to10(avg)} size={60} color={ax.color} textColor={NX.text} />
       </div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         {items.map((item, i) => {
           const v = safeScores[item.key] || 0;
           return (
             <div key={i}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                <span style={{ fontSize: 12, color: C.text, fontWeight: 500 }}>{item.label}</span>
-                <span style={{ fontSize: 12, fontWeight: 700, color: C.text, fontFamily: "'DM Mono', monospace" }}>{to10(v)}</span>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
+                <span style={{ fontSize: 14, color: NX.sub, fontWeight: 500 }}>{item.label}</span>
+                <span style={{ fontSize: 14, fontWeight: 700, color: NX.text }}>{to10(v)}</span>
               </div>
-              <Bar value={v} color={ax.color} height={4} />
+              <Bar value={v} color={ax.color} height={8} />
             </div>
           );
         })}
@@ -543,11 +545,11 @@ function AxisBlock({ axis, scores, items }) {
 
 // ── オントロジーグラフ（同心円軌道） ──
 const ONT_CATS = [
-  { id:"concept",  label:"Concept",      color:"#534AB7" },
-  { id:"org",      label:"Organization", color:"#185FA5" },
-  { id:"proc",     label:"Process",      color:"#BA7517" },
-  { id:"issue",    label:"Issue",        color:"#993C1D" },
-  { id:"artifact", label:"Artifact",     color:"#3B6D11" },
+  { id:"concept",  label:"Concept",      color:"#802ADC" },
+  { id:"org",      label:"Organization", color:"#F59A5B" },
+  { id:"proc",     label:"Process",      color:"#2B8CF0" },
+  { id:"issue",    label:"Issue",        color:"#E5568A" },
+  { id:"artifact", label:"Artifact",     color:"#22A06B" },
 ];
 const ONT_NODES = [
   // orbit 0 — 中心核
@@ -920,7 +922,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
         </div>
       )}
 
-      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", maxHeight: isPage ? "max(480px, calc(100vh - 290px))" : undefined, cursor: draggingId ? "grabbing" : "default", userSelect: "none" }}
+      <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", maxHeight: isPage ? "max(480px, calc(100vh / var(--ui-scale, 1) - 290px))" : undefined, cursor: draggingId ? "grabbing" : "default", userSelect: "none" }}
         onMouseMove={handlePointerMove}
         onMouseUp={() => setDraggingId(null)}
         onMouseLeave={() => { setDraggingId(null); setHoveredId(null); setTooltip(null); }}>
@@ -1095,7 +1097,7 @@ function OntologyGraph() {
       if(!pa||!pb) return;
       const s=edgePt(pa.x,pa.y,nodeR(na)+1,pb.x,pb.y);
       const e=edgePt(pb.x,pb.y,nodeR(nb)+2,pa.x,pa.y);
-      const col=nb.orbit===0?"#534AB7":(ONT_CAT_COLOR[nb.cat]||"#888");
+      const col=nb.orbit===0?"#802ADC":(ONT_CAT_COLOR[nb.cat]||"#888");
       ctx.beginPath(); ctx.moveTo(s.x,s.y); ctx.lineTo(e.x,e.y);
       ctx.strokeStyle=col+"55"; ctx.lineWidth=1.0; ctx.stroke();
       const ang=Math.atan2(e.y-s.y,e.x-s.x), hs=6;
@@ -1110,7 +1112,7 @@ function OntologyGraph() {
       if(!show) return;
       const p=pos[n.id]; if(!p) return;
       const isHov=hov===n.id;
-      const color=n.orbit===0?"#534AB7":(ONT_CAT_COLOR[n.cat]||"#888");
+      const color=n.orbit===0?"#802ADC":(ONT_CAT_COLOR[n.cat]||"#888");
       const r=nodeR(n)+(isHov?2:0);
       ctx.beginPath(); ctx.arc(p.x,p.y,r,0,Math.PI*2);
       ctx.fillStyle=color+"22"; ctx.fill();
@@ -1179,7 +1181,7 @@ function OntologyGraph() {
     <div>
       {/* カテゴリフィルター */}
       <div style={{ display:"flex", flexWrap:"wrap", gap:4, marginBottom:8 }}>
-        {[{id:"all",label:"All",color:"#888780"},...ONT_CATS].map(c=>(
+        {[{id:"all",label:"All",color:"#7A86A0"},...ONT_CATS].map(c=>(
           <button key={c.id} onClick={()=>setActiveFilter(c.id)} style={{
             fontSize:9, fontWeight:600, padding:"2px 8px", borderRadius:10,
             border:`1px solid ${c.color}`,
@@ -1324,7 +1326,7 @@ function StakeholderView({ project, onChange }) {
     onChange({ nodes, edges });
   }, [nodes, edges]);
 
-  const COL_W=110, ROW_H=88, PAD_X=20, PAD_Y=24, BOX_W=94, BOX_H=60;
+  const COL_W=150, ROW_H=112, PAD_X=36, PAD_Y=28, BOX_W=132, BOX_H=78;
   const maxCol = Math.max(...nodes.map(n=>n.col), 0);
   const maxRow = Math.max(...nodes.map(n=>n.row), 0);
   const SVG_W = (maxCol+2)*COL_W + PAD_X*2;
@@ -1416,52 +1418,51 @@ function StakeholderView({ project, onChange }) {
   }
 
   return (
-    <div style={{display:"flex",flex:1,overflow:"hidden",background:C.bg}}>
+    <div style={{display:"flex",flex:1,overflow:"hidden",background:NX.card,borderRadius:24,border:`1px solid ${NX.line}`,fontFamily:FONT}}>
 
       {/* 体制図エリア */}
       <div style={{flex:1,overflow:"hidden",display:"flex",flexDirection:"column",minWidth:0}}>
 
         {/* ヘッダー */}
-        <div style={{padding:"10px 16px",borderBottom:`1px solid ${C.border}`,background:C.bgCard,display:"flex",alignItems:"center",gap:8,flexShrink:0,flexWrap:"wrap"}}>
-          <div style={{width:7,height:7,borderRadius:"50%",background:C.human,flexShrink:0}}/>
-          <span style={{fontSize:11,fontWeight:700,color:C.textWeak,fontFamily:"'DM Mono',monospace",letterSpacing:"0.08em"}}>STAKEHOLDERS</span>
+        <div style={{padding:"16px 22px",borderBottom:`1px solid ${NX.line}`,background:NX.card,display:"flex",alignItems:"center",gap:10,flexShrink:0,flexWrap:"wrap"}}>
+          <span style={{fontSize:17,fontWeight:700,color:NX.text}}>Team structure</span>
 
           {/* Complexityスコア */}
-          <div style={{display:"flex",alignItems:"center",gap:6,marginLeft:8,padding:"2px 10px",background:C.bg,borderRadius:5,border:`1px solid ${C.border}`}}>
-            <span style={{fontSize:9,color:C.textWeak,fontFamily:"'DM Mono',monospace"}}>Layers</span>
-            <span style={{fontSize:12,fontWeight:700,color:layerCount>=7?C.critical:layerCount>=5?C.warning:C.thing}}>{layerCount}</span>
-            <span style={{fontSize:9,color:C.border}}>|</span>
-            <span style={{fontSize:9,color:C.textWeak,fontFamily:"'DM Mono',monospace"}}>Nodes</span>
-            <span style={{fontSize:12,fontWeight:700,color:C.text}}>{nodeCount}</span>
-            <span style={{fontSize:9,color:C.border}}>|</span>
-            <span style={{fontSize:9,color:C.textWeak,fontFamily:"'DM Mono',monospace"}}>Complexity</span>
-            <span style={{fontSize:12,fontWeight:700,color:complexity>=20?C.critical:complexity>=12?C.warning:C.thing}}>{complexity}</span>
+          <div style={{display:"flex",alignItems:"center",gap:6,marginLeft:8,padding:"6px 14px",background:"#F5F8FC",borderRadius:999,border:`1px solid ${NX.line}`}}>
+            <span style={{fontSize:12,color:NX.weak,fontFamily: FONT}}>Layers</span>
+            <span style={{fontSize:14,fontWeight:700,color:layerCount>=7?C.critical:layerCount>=5?C.warning:C.thing}}>{layerCount}</span>
+            <span style={{fontSize:12,color:NX.line}}>|</span>
+            <span style={{fontSize:12,color:NX.weak,fontFamily: FONT}}>Nodes</span>
+            <span style={{fontSize:14,fontWeight:700,color:NX.text}}>{nodeCount}</span>
+            <span style={{fontSize:12,color:NX.line}}>|</span>
+            <span style={{fontSize:12,color:NX.weak,fontFamily: FONT}}>Complexity</span>
+            <span style={{fontSize:14,fontWeight:700,color:complexity>=20?C.critical:complexity>=12?C.warning:C.thing}}>{complexity}</span>
           </div>
 
           <div style={{flex:1}}/>
 
           {/* 編集モードトグル */}
-          <div style={{display:"flex",gap:4}}>
+          <div style={{display:"flex",gap:8}}>
             <button onClick={()=>{setEditMode(editMode==="connect"?null:"connect");setConnectFrom(null);}}
-              style={{fontSize:10,fontWeight:600,padding:"4px 10px",borderRadius:5,border:`1px solid ${C.border}`,
-                background:editMode==="connect"?C.human:"transparent",
-                color:editMode==="connect"?"#fff":C.textMid,cursor:"pointer"}}>
+              style={{fontSize:13,fontWeight:600,padding:"8px 16px",borderRadius:999,border:`1px solid ${NX.line}`,fontFamily:FONT,
+                background:editMode==="connect"?NX.accent:"#fff",
+                color:editMode==="connect"?"#fff":NX.sub,cursor:"pointer"}}>
               {editMode==="connect"?`Connecting ${connectFrom?"→ click to choose the target":"→ choose the source"}`:  "Edit line"}
             </button>
             <button onClick={addNode}
-              style={{fontSize:10,fontWeight:600,padding:"4px 10px",borderRadius:5,border:`1px solid ${C.human}`,background:"transparent",color:C.human,cursor:"pointer"}}>
+              style={{fontSize:13,fontWeight:600,padding:"8px 16px",borderRadius:999,border:"none",fontFamily:FONT,background:NX.accent,color:"#fff",cursor:"pointer"}}>
               + Add role
             </button>
           </div>
 
           {/* CSV操作 */}
-          <label style={{fontSize:10,fontWeight:600,padding:"4px 10px",borderRadius:5,border:`1px solid ${C.border}`,background:"transparent",color:C.textMid,cursor:"pointer"}}>
-            📁 Import CSV
+          <label style={{fontSize:13,fontWeight:600,padding:"8px 16px",borderRadius:999,border:`1px solid ${NX.line}`,fontFamily:FONT,background:"#fff",color:NX.sub,cursor:"pointer"}}>
+            Import CSV
             <input type="file" accept=".csv" onChange={handleCSV} style={{display:"none"}}/>
           </label>
           <button onClick={exportCSV}
-            style={{fontSize:10,fontWeight:600,padding:"4px 10px",borderRadius:5,border:`1px solid ${C.border}`,background:"transparent",color:C.textMid,cursor:"pointer"}}>
-            ↓ Export
+            style={{fontSize:13,fontWeight:600,padding:"8px 16px",borderRadius:999,border:`1px solid ${NX.line}`,fontFamily:FONT,background:"#fff",color:NX.sub,cursor:"pointer"}}>
+            Export
           </button>
         </div>
 
@@ -1472,12 +1473,12 @@ function StakeholderView({ project, onChange }) {
             {/* グリッドガイド（薄く） */}
             {Array.from({length:maxRow+2}).map((_,r)=>(
               <line key={"r"+r} x1={0} y1={PAD_Y+r*ROW_H} x2={SVG_W} y2={PAD_Y+r*ROW_H}
-                stroke={C.border} strokeWidth={0.5} strokeDasharray="3 4" opacity={0.4}/>
+                stroke={NX.line} strokeWidth={1} strokeDasharray="3 5" opacity={0.7}/>
             ))}
             {/* 層ラベル */}
             {Array.from({length:maxRow+1}).map((_,r)=>(
               <text key={"rl"+r} x={8} y={PAD_Y+r*ROW_H+ROW_H/2}
-                fontSize={8} fill={C.textWeak} fontFamily="'DM Mono',monospace"
+                fontSize={11} fontWeight={600} fill={NX.weak} fontFamily={FONT}
                 dominantBaseline="middle">L{r}</text>
             ))}
 
@@ -1495,7 +1496,7 @@ function StakeholderView({ project, onChange }) {
               return (
                 <g key={i} style={{cursor:"pointer"}} onClick={()=>editMode==="connect"&&toggleEdge(aId,bId)}>
                   <path d={pathD}
-                    fill="none" stroke="#E2E2E2" strokeWidth={1} strokeLinecap="round"/>
+                    fill="none" stroke="#B8C3D8" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round"/>
                   {/* 削除ハンドル（接続編集モード時） */}
                   {editMode==="connect" && (
                     <g onClick={e=>{e.stopPropagation();toggleEdge(aId,bId);}}>
@@ -1526,17 +1527,17 @@ function StakeholderView({ project, onChange }) {
               const hasName = !!n.name;
               const lines=n.label.split("\n");
               // 名前ありの場合はRole nameを上段に小さく、名前を下段に表示
-              const fillColor = isSelected ? C.human+"30" : (hasName ? "#FFFFFF" : "#F2F2F2");
-              const strokeColor = isSelected ? C.human : isConnectFrom ? C.thing : (hasName ? C.human+"70" : "#D4D4D4");
-              const roleColor = isSelected ? C.human : (hasName ? C.textWeak : "#A3A3A3");
-              const nameColor = isSelected ? C.human : (hasName ? C.textMid : "#A3A3A3");
+              const fillColor = isSelected ? "#E4EBFD" : (hasName ? "#FFFFFF" : "#F5F8FC");
+              const strokeColor = isSelected ? NX.accent : isConnectFrom ? "#22A06B" : (hasName ? "#B8C3D8" : "#DCE3EE");
+              const roleColor = isSelected ? NX.pm : (hasName ? NX.weak : "#7A86A0");
+              const nameColor = isSelected ? NX.pm : (hasName ? NX.text : "#7A86A0");
               return (
                 <g key={n.id} style={{cursor:"pointer"}} onClick={()=>handleNodeClick(n)}>
-                  {(isSelected||isConnectFrom) && <rect x={bx-3} y={by-3} width={BOX_W+6} height={BOX_H+6} rx={9} fill="none" stroke={isConnectFrom?C.thing:C.human} strokeWidth={1.5} strokeDasharray="4 2" opacity={0.8}/>}
-                  <rect x={bx} y={by} width={BOX_W} height={BOX_H} rx={6}
+                  {(isSelected||isConnectFrom) && <rect x={bx-4} y={by-4} width={BOX_W+8} height={BOX_H+8} rx={20} fill="none" stroke={isConnectFrom?C.thing:C.human} strokeWidth={1.5} strokeDasharray="4 2" opacity={0.8}/>}
+                  <rect x={bx} y={by} width={BOX_W} height={BOX_H} rx={16}
                     fill={fillColor}
                     stroke={strokeColor}
-                    strokeWidth={isSelected||isConnectFrom?1.5:(hasName?1.1:0.8)}/>
+                    strokeWidth={isSelected||isConnectFrom?2:1.25}/>
                   {/* 確認事項マーカー（n.hasNote）
                       現状: 右パネルから手動でON/OFF
                       将来: Semantic Space（Slack/メール/議事メモ/Jira等のMCP連携）が
@@ -1544,21 +1545,21 @@ function StakeholderView({ project, onChange }) {
                       Ghostが自動でON にする設計。手動トグルは検知ロジック実装までの代替手段。 */}
                   {n.hasNote && (
                     <g>
-                      <circle cx={bx+BOX_W-7} cy={by+7} r={5} fill={C.human}/>
-                      <text x={bx+BOX_W-7} y={by+7} textAnchor="middle" dominantBaseline="middle" fontSize={8} fontWeight={700} fill="#fff">?</text>
+                      <circle cx={bx+BOX_W-12} cy={by+12} r={8} fill={NX.accent}/>
+                      <text x={bx+BOX_W-12} y={by+12} textAnchor="middle" dominantBaseline="middle" fontSize={11} fontWeight={700} fill="#fff">?</text>
                     </g>
                   )}
                   {n.isVendor && (
                     <g>
-                      <rect x={bx+BOX_W-36} y={by+BOX_H-17} width={32} height={13} rx={3} fill={hasName ? "#FEF2F2" : "#FEF2F260"} stroke={hasName ? C.critical+"60" : C.critical+"30"} strokeWidth={0.7}/>
-                      <text x={bx+BOX_W-20} y={by+BOX_H-10} textAnchor="middle" dominantBaseline="middle" fontSize={7} fontWeight={700} fontFamily="'DM Mono',monospace" fill={hasName ? C.critical : C.critical+"80"}>Vendor</text>
+                      <rect x={bx+BOX_W-52} y={by+BOX_H-24} width={44} height={17} rx={8.5} fill="#FDE7E4"/>
+                      <text x={bx+BOX_W-30} y={by+BOX_H-15.5} textAnchor="middle" dominantBaseline="middle" fontSize={10} fontWeight={600} fontFamily={FONT} fill="#B42318">Vendor</text>
                     </g>
                   )}
                   {hasName ? (() => {
                     // Role nameを折り返し（最大8文字程度で改行、最大2 rows)
                     // English: wrap on word boundaries (max ~17 chars per line, max 2 rows)
                     const roleWords = lines.join(" ").split(/\s+/).filter(Boolean);
-                    const maxCharsPerLine = 17;
+                    const maxCharsPerLine = 15;
                     let roleLines = [""];
                     roleWords.forEach(w => {
                       const cur = roleLines[roleLines.length-1];
@@ -1567,31 +1568,31 @@ function StakeholderView({ project, onChange }) {
                       else roleLines.push(w);
                     });
                     if (roleLines.length > 2) roleLines = [roleLines[0], roleLines.slice(1).join(" ")];
-                    const roleLineH = 9;
-                    const roleStartY = by + BOX_H*0.26 - (roleLines.length-1)*roleLineH/2;
+                    const roleLineH = 13;
+                    const roleStartY = by + BOX_H*0.27 - (roleLines.length-1)*roleLineH/2;
                     return (
                       <>
                         {roleLines.map((rl,ri)=>(
                           <text key={ri} x={x} y={roleStartY+ri*roleLineH} textAnchor="middle" dominantBaseline="middle"
-                            fontSize={8} fontFamily="Noto Sans JP,sans-serif" fontWeight={500} fill={roleColor}>
+                            fontSize={11} fontFamily={FONT} fontWeight={500} fill={roleColor}>
                             {rl}
                           </text>
                         ))}
-                        <text x={x} y={by+BOX_H*0.6} textAnchor="middle" dominantBaseline="middle"
-                          fontSize={12} fontFamily="Noto Sans JP,sans-serif" fontWeight={500} fill={nameColor}>
+                        <text x={x} y={by+BOX_H*0.62} textAnchor="middle" dominantBaseline="middle"
+                          fontSize={15} fontFamily={FONT} fontWeight={600} fill={nameColor}>
                           {n.name}
                         </text>
                       </>
                     );
                   })() : (
                     lines.map((line,li)=>{
-                      const totalH=lines.length*15, startY=y-totalH/2+15*0.5;
+                      const totalH=lines.length*16, startY=y-totalH/2+16*0.5;
                       return (
-                        <text key={li} x={x} y={startY+li*15}
+                        <text key={li} x={x} y={startY+li*16}
                           textAnchor="middle" dominantBaseline="middle"
-                          fontSize={10} fontFamily="Noto Sans JP,sans-serif"
-                          fontWeight={isSelected?600:400}
-                          fill={isSelected?C.human:"#A3A3A3"}>{line}</text>
+                          fontSize={12} fontFamily={FONT}
+                          fontWeight={isSelected?600:500}
+                          fill={isSelected?NX.pm:"#7A86A0"}>{line}</text>
                       );
                     })
                   )}
@@ -1603,8 +1604,8 @@ function StakeholderView({ project, onChange }) {
                     {dr:0, dc:1, label:"→",dx:BOX_W/2+14,dy:0},
                   ].map(({dr,dc,label,dx,dy})=>(
                     <g key={label} onClick={e=>{e.stopPropagation();moveNode(n.id,dr,dc);}}>
-                      <circle cx={x+dx} cy={y+dy} r={10} fill={C.bgCard} stroke={C.human} strokeWidth={1}/>
-                      <text x={x+dx} y={y+dy} textAnchor="middle" dominantBaseline="middle" fontSize={10} fill={C.human}>{label}</text>
+                      <circle cx={x+dx} cy={y+dy} r={12} fill="#fff" stroke={NX.accent} strokeWidth={1.5}/>
+                      <text x={x+dx} y={y+dy} textAnchor="middle" dominantBaseline="middle" fontSize={13} fill={NX.accent}>{label}</text>
                     </g>
                   ))}
                 </g>
@@ -1616,35 +1617,35 @@ function StakeholderView({ project, onChange }) {
       </div>
 
       {/* 右パネル */}
-      <div style={{width:selectedNode?300:0,minWidth:selectedNode?300:0,overflow:"hidden",borderLeft:`1px solid ${C.border}`,background:C.bgCard,display:"flex",flexDirection:"column",flexShrink:0,transition:"width 0.2s ease,min-width 0.2s ease"}}>
+      <div style={{width:selectedNode?340:0,minWidth:selectedNode?340:0,overflow:"hidden",borderLeft:`1px solid ${NX.line}`,background:"#fff",display:"flex",flexDirection:"column",flexShrink:0,transition:"width 0.2s ease,min-width 0.2s ease"}}>
         {selectedNode && (
-          <div style={{width:300,display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
+          <div style={{width:340,display:"flex",flexDirection:"column",height:"100%",overflow:"hidden"}}>
             {/* パネルヘッダー */}
-            <div style={{padding:"12px 16px",borderBottom:`1px solid ${C.border}`,flexShrink:0,display:"flex",alignItems:"center",gap:8}}>
+            <div style={{padding:"18px 22px",borderBottom:`1px solid ${C.border}`,flexShrink:0,display:"flex",alignItems:"center",gap:8}}>
               <div style={{flex:1}}>
-                <div style={{fontSize:9,color:C.textWeak,fontFamily:"'DM Mono',monospace",letterSpacing:"0.08em",marginBottom:3}}>ROLE DEFINITION</div>
-                <div style={{fontSize:13,fontWeight:700,color:C.human,lineHeight:1.3}}>{selectedNode.label.replace(/\n/g," ")}</div>
+                <div style={{fontSize:11,color:C.textWeak,fontFamily: FONT,letterSpacing:"0.06em",fontWeight:600,textTransform:"uppercase",marginBottom:4}}>Role definition</div>
+                <div style={{fontSize:17,fontWeight:700,color:NX.text,lineHeight:1.3}}>{selectedNode.label.replace(/\n/g," ")}</div>
               </div>
-              <button onClick={()=>setSelectedId(null)} style={{background:"none",border:"none",cursor:"pointer",color:C.textWeak,fontSize:14,padding:3}}>✕</button>
+              <button onClick={()=>setSelectedId(null)} style={{background:"none",border:"none",cursor:"pointer",color:C.textWeak,fontSize:16,padding:3}}>✕</button>
             </div>
 
-            <div style={{flex:1,overflowY:"auto",padding:"14px 16px",display:"flex",flexDirection:"column",gap:14}}>
+            <div style={{flex:1,overflowY:"auto",padding:"18px 22px",display:"flex",flexDirection:"column",gap:18}}>
 
               {/* Role name */}
               <div>
-                <label style={{fontSize:9,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:5}}>Role name</label>
+                <label style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:6}}>Role name</label>
                 <input value={selectedNode.label.replace(/\n/g," ")}
                   onChange={e=>updateNode(selectedNode.id,"label",e.target.value)}
-                  style={{width:"100%",padding:"7px 9px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bg,outline:"none",boxSizing:"border-box"}}/>
+                  style={{width:"100%",padding:"10px 12px",border:`1px solid ${NX.line}`,borderRadius:12,fontSize:14,color:NX.text,background:"#F5F8FC",outline:"none",boxSizing:"border-box"}}/>
               </div>
 
               {/* Assignee name */}
               <div>
-                <label style={{fontSize:9,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:5}}>Assignee name</label>
+                <label style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:6}}>Assignee name</label>
                 <input value={selectedNode.name||""}
                   onChange={e=>updateNode(selectedNode.id,"name",e.target.value)}
                   placeholder="e.g. Taro Yamada"
-                  style={{width:"100%",padding:"7px 9px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bg,outline:"none",boxSizing:"border-box"}}/>
+                  style={{width:"100%",padding:"10px 12px",border:`1px solid ${NX.line}`,borderRadius:12,fontSize:14,color:NX.text,background:"#F5F8FC",outline:"none",boxSizing:"border-box"}}/>
               </div>
 
               {/* Vendor判定 */}
@@ -1653,7 +1654,7 @@ function StakeholderView({ project, onChange }) {
                   <input type="checkbox" checked={!!selectedNode.isVendor}
                     onChange={e=>updateNode(selectedNode.id,"isVendor",e.target.checked)}
                     style={{width:14,height:14,accentColor:C.critical,cursor:"pointer"}}/>
-                  <span style={{fontSize:11,color:C.textMid,fontWeight:500}}>External vendor role</span>
+                  <span style={{fontSize:13,color:C.textMid,fontWeight:500}}>External vendor role</span>
                 </label>
               </div>
 
@@ -1663,53 +1664,53 @@ function StakeholderView({ project, onChange }) {
                   <input type="checkbox" checked={!!selectedNode.hasNote}
                     onChange={e=>updateNode(selectedNode.id,"hasNote",e.target.checked)}
                     style={{width:14,height:14,accentColor:C.human,cursor:"pointer"}}/>
-                  <span style={{fontSize:11,color:C.textMid,fontWeight:500}}>Open issue</span>
+                  <span style={{fontSize:13,color:C.textMid,fontWeight:500}}>Open issue</span>
                 </label>
               </div>
 
               {/* 層・Column位置 */}
               <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10}}>
                 <div>
-                  <label style={{fontSize:9,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:5}}>Layer (row)</label>
+                  <label style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:6}}>Layer (row)</label>
                   <div style={{display:"flex",alignItems:"center",gap:6}}>
-                    <button onClick={()=>moveNode(selectedNode.id,-1,0)} style={{padding:"3px 8px",border:`1px solid ${C.border}`,borderRadius:4,background:"transparent",cursor:"pointer",color:C.textMid,fontSize:12}}>↑</button>
-                    <span style={{fontSize:13,fontWeight:600,color:C.text,minWidth:20,textAlign:"center"}}>{selectedNode.row}</span>
-                    <button onClick={()=>moveNode(selectedNode.id,1,0)} style={{padding:"3px 8px",border:`1px solid ${C.border}`,borderRadius:4,background:"transparent",cursor:"pointer",color:C.textMid,fontSize:12}}>↓</button>
+                    <button onClick={()=>moveNode(selectedNode.id,-1,0)} style={{padding:"5px 12px",border:`1px solid ${NX.line}`,borderRadius:999,background:"#fff",cursor:"pointer",color:C.textMid,fontSize:14}}>↑</button>
+                    <span style={{fontSize:15,fontWeight:600,color:C.text,minWidth:20,textAlign:"center"}}>{selectedNode.row}</span>
+                    <button onClick={()=>moveNode(selectedNode.id,1,0)} style={{padding:"5px 12px",border:`1px solid ${NX.line}`,borderRadius:999,background:"#fff",cursor:"pointer",color:C.textMid,fontSize:14}}>↓</button>
                   </div>
                 </div>
                 <div>
-                  <label style={{fontSize:9,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:5}}>Column</label>
+                  <label style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:6}}>Column</label>
                   <div style={{display:"flex",alignItems:"center",gap:6}}>
-                    <button onClick={()=>moveNode(selectedNode.id,0,-1)} style={{padding:"3px 8px",border:`1px solid ${C.border}`,borderRadius:4,background:"transparent",cursor:"pointer",color:C.textMid,fontSize:12}}>←</button>
-                    <span style={{fontSize:13,fontWeight:600,color:C.text,minWidth:20,textAlign:"center"}}>{selectedNode.col}</span>
-                    <button onClick={()=>moveNode(selectedNode.id,0,1)} style={{padding:"3px 8px",border:`1px solid ${C.border}`,borderRadius:4,background:"transparent",cursor:"pointer",color:C.textMid,fontSize:12}}>→</button>
+                    <button onClick={()=>moveNode(selectedNode.id,0,-1)} style={{padding:"5px 12px",border:`1px solid ${NX.line}`,borderRadius:999,background:"#fff",cursor:"pointer",color:C.textMid,fontSize:14}}>←</button>
+                    <span style={{fontSize:15,fontWeight:600,color:C.text,minWidth:20,textAlign:"center"}}>{selectedNode.col}</span>
+                    <button onClick={()=>moveNode(selectedNode.id,0,1)} style={{padding:"5px 12px",border:`1px solid ${NX.line}`,borderRadius:999,background:"#fff",cursor:"pointer",color:C.textMid,fontSize:14}}>→</button>
                   </div>
                 </div>
               </div>
 
               {/* Scope of work */}
               <div>
-                <label style={{fontSize:9,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:5}}>Scope of work</label>
+                <label style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:6}}>Scope of work</label>
                 <textarea value={selectedNode.scope||""}
                   onChange={e=>updateNode(selectedNode.id,"scope",e.target.value)}
                   placeholder={"· Area of responsibility\n· Boundaries\n· Authority level"}
                   rows={5}
-                  style={{width:"100%",padding:"7px 9px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bg,outline:"none",resize:"vertical",fontFamily:"Noto Sans JP,sans-serif",lineHeight:1.7,boxSizing:"border-box"}}/>
+                  style={{width:"100%",padding:"10px 12px",border:`1px solid ${NX.line}`,borderRadius:12,fontSize:14,color:NX.text,background:"#F5F8FC",outline:"none",resize:"vertical",fontFamily:FONT,lineHeight:1.7,boxSizing:"border-box"}}/>
               </div>
 
               {/* Notes */}
               <div>
-                <label style={{fontSize:9,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:5}}>Notes</label>
+                <label style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase",display:"block",marginBottom:6}}>Notes</label>
                 <textarea value={selectedNode.note||""}
                   onChange={e=>updateNode(selectedNode.id,"note",e.target.value)}
                   placeholder="Approval authority, exceptions, cautions, etc."
                   rows={3}
-                  style={{width:"100%",padding:"7px 9px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bg,outline:"none",resize:"vertical",fontFamily:"Noto Sans JP,sans-serif",lineHeight:1.7,boxSizing:"border-box"}}/>
+                  style={{width:"100%",padding:"10px 12px",border:`1px solid ${NX.line}`,borderRadius:12,fontSize:14,color:NX.text,background:"#F5F8FC",outline:"none",resize:"vertical",fontFamily:FONT,lineHeight:1.7,boxSizing:"border-box"}}/>
               </div>
 
               {/* 削除 */}
               <button onClick={()=>deleteNode(selectedNode.id)}
-                style={{padding:"7px 0",background:"transparent",color:C.textWeak,border:`1px solid ${C.border}`,borderRadius:6,fontSize:11,cursor:"pointer",marginTop:4}}>
+                style={{padding:"10px 0",background:"#fff",color:"#B42318",border:"1px solid #F6CBC5",borderRadius:999,fontFamily:FONT,fontSize:13,cursor:"pointer",marginTop:4}}>
                 Delete this role
               </button>
             </div>
@@ -1717,7 +1718,7 @@ function StakeholderView({ project, onChange }) {
             {/* Save */}
             <div style={{padding:"10px 16px",borderTop:`1px solid ${C.border}`,flexShrink:0}}>
               <button onClick={()=>saveDet(selectedNode.id)}
-                style={{width:"100%",padding:"8px 0",background:saved[selectedNode.id]?C.thing:C.human,color:"#fff",border:"none",borderRadius:6,fontSize:12,fontWeight:600,cursor:"pointer",transition:"background 0.3s"}}>
+                style={{width:"100%",padding:"12px 0",background:saved[selectedNode.id]?"#22A06B":NX.accent,color:"#fff",border:"none",borderRadius:999,fontFamily:FONT,fontSize:14,fontWeight:600,cursor:"pointer",transition:"background 0.3s"}}>
                 {saved[selectedNode.id]?"✓ Saved":"Save definition"}
               </button>
             </div>
@@ -2077,7 +2078,7 @@ const GLOSSARY_DATA = {
   ],
 };
 const GLOSSARY_CATS = Object.keys(GLOSSARY_DATA);
-const GL_ACCENT = "#5DB99A";
+const GL_ACCENT = "#2257F0";
 
 function genId() { return Math.random().toString(36).slice(2,9); }
 function initGlossary() {
@@ -2131,28 +2132,28 @@ function GlossaryView() {
 
   function TermRow({t,cat}){
     const isEditing=editingId===t.id;
-    const rowBase={display:"grid",gridTemplateColumns:"200px 1fr 64px",alignItems:"start",gap:12,padding:"9px 0",borderBottom:`1px solid ${C.border}`};
+    const rowBase={display:"grid",gridTemplateColumns:"240px 1fr 64px",alignItems:"start",gap:16,padding:"16px 0",borderBottom:`1px solid ${NX.line}`};
     if(isEditing) return (
-      <div style={{...rowBase,background:C.bg,padding:"9px 8px",borderRadius:6,marginBottom:4}}>
+      <div style={{...rowBase,background:C.bg,padding:"9px 8px",borderRadius: 10,marginBottom:4}}>
         <input value={editBuf.term} onChange={e=>setEditBuf(b=>({...b,term:e.target.value}))} autoFocus
-          style={{padding:"5px 8px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bgCard,outline:"none",width:"100%"}}/>
+          style={{padding:"9px 12px",border:`1px solid ${NX.line}`,borderRadius: 12,fontSize:13,color:C.text,background:C.bgCard,outline:"none",width:"100%"}}/>
         <textarea value={editBuf.def} onChange={e=>setEditBuf(b=>({...b,def:e.target.value}))} rows={3}
-          style={{padding:"5px 8px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bgCard,outline:"none",resize:"vertical",width:"100%",fontFamily:"inherit",lineHeight:1.6}}/>
+          style={{padding:"9px 12px",border:`1px solid ${NX.line}`,borderRadius: 12,fontSize:13,color:C.text,background:C.bgCard,outline:"none",resize:"vertical",width:"100%",fontFamily:"inherit",lineHeight:1.6}}/>
         <div style={{display:"flex",flexDirection:"column",gap:5}}>
-          <button onClick={()=>saveEdit(cat,t.id)} style={{padding:"4px 10px",background:GL_ACCENT,color:"#fff",border:"none",borderRadius:5,fontSize:11,fontWeight:600,cursor:"pointer"}}>Save</button>
-          <button onClick={()=>setEditingId(null)} style={{padding:"4px 8px",background:"none",color:C.textMid,border:`1px solid ${C.border}`,borderRadius:5,fontSize:11,cursor:"pointer"}}>Cancel</button>
+          <button onClick={()=>saveEdit(cat,t.id)} style={{padding:"7px 14px",background:NX.accent,color:"#fff",border:"none",borderRadius: 999,fontSize:13,fontWeight:600,cursor:"pointer"}}>Save</button>
+          <button onClick={()=>setEditingId(null)} style={{padding:"7px 12px",background:"#fff",color:NX.sub,border:`1px solid ${NX.line}`,borderRadius: 999,fontSize:13,cursor:"pointer"}}>Cancel</button>
         </div>
       </div>
     );
     return (
       <div style={rowBase}>
-        <div style={{fontSize:14,fontWeight:600,color:C.text,lineHeight:1.5,paddingTop:1,display:"flex",flexDirection:"column",gap:4}}>
+        <div style={{fontSize:14.5,fontWeight:600,color:NX.text,lineHeight:1.5,paddingTop:1,display:"flex",flexDirection:"column",gap:4}}>
           <span>{t.term}</span>
           {t.isMetisOriginal && (
-            <span style={{fontSize:9,fontWeight:700,color:C.human,background:"#EAF8F3",border:`1px solid ${C.weak}`,borderRadius:4,padding:"1px 6px",alignSelf:"flex-start",letterSpacing:"0.04em"}}>Metis Original</span>
+            <span style={{fontSize:11,fontWeight:600,color:NX.pm,background:"#E4EBFD",border:"none",borderRadius: 999,padding:"2px 10px",alignSelf:"flex-start",letterSpacing:"0.04em"}}>Metis Original</span>
           )}
         </div>
-        <div style={{fontSize:11,color:C.textMid,lineHeight:1.7}}>{t.def}</div>
+        <div style={{fontSize:14,color:NX.sub,lineHeight:1.7}}>{t.def}</div>
         <div style={{display:"flex",gap:6,justifyContent:"flex-end",paddingTop:2}}>
           <button onClick={()=>{setEditingId(t.id);setEditBuf({term:t.term,def:t.def});setAddingNew(false);}}
             style={{background:"none",border:"none",cursor:"pointer",color:C.textWeak,fontSize:13,padding:3}}>✎</button>
@@ -2164,27 +2165,26 @@ function GlossaryView() {
   }
 
   return (
-    <div style={{display:"flex",height:"100%",fontFamily:"'Noto Sans JP',sans-serif",background:C.bg,overflow:"hidden"}}>
+    <div style={{display:"flex",height:"100%",fontFamily: FONT,background:NX.card,border:`1px solid ${NX.line}`,borderRadius:24,overflow:"hidden"}}>
       {/* サイドバー */}
-      <div style={{width:200,minWidth:200,background:C.bgCard,borderRight:`1px solid ${C.border}`,display:"flex",flexDirection:"column",overflow:"hidden",flexShrink:0}}>
-        <div style={{padding:"14px 14px 10px",borderBottom:`1px solid ${C.border}`}}>
-          <div style={{fontSize:10,fontWeight:700,color:C.textWeak,letterSpacing:"0.08em",textTransform:"uppercase",fontFamily:"'DM Mono',monospace"}}>Glossary</div>
-          <div style={{fontSize:10,color:C.textWeak,marginTop:2}}>{totalCount} terms</div>
+      <div style={{width:260,minWidth:260,background:"#F9FBFE",borderRight:`1px solid ${NX.line}`,display:"flex",flexDirection:"column",overflow:"hidden",flexShrink:0}}>
+        <div style={{padding:"22px 22px 14px"}}>
+          <div style={{fontSize:17,fontWeight:700,color:NX.text,fontFamily: FONT}}>Glossary</div>
+          <div style={{fontSize:13,color:NX.weak,marginTop:3}}>{totalCount} terms</div>
         </div>
-        <div style={{flex:1,overflowY:"auto",padding:"6px 0"}}>
+        <div style={{flex:1,overflowY:"auto",padding:"4px 12px 12px"}}>
           {GLOSSARY_CATS.map((cat,i)=>(
             <div key={cat} onClick={()=>{setActiveCategory(cat);setSearchQuery("");setAddingNew(false);setEditingId(null);}}
-              style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"7px 14px",cursor:"pointer",
-                background:!isSearching&&activeCategory===cat?"#EAF8F3":"transparent",
-                borderLeft:!isSearching&&activeCategory===cat?`3px solid ${GL_ACCENT}`:"3px solid transparent"}}>
-              <span style={{fontSize:12,fontWeight:!isSearching&&activeCategory===cat?600:400,
+              style={{display:"flex",alignItems:"center",justifyContent:"space-between",padding:"10px 12px",cursor:"pointer",borderRadius:14,marginBottom:2,
+                background:!isSearching&&activeCategory===cat?"#E4EBFD":"transparent"}}>
+              <span style={{fontSize:13,fontWeight:!isSearching&&activeCategory===cat?600:400,
                 color:!isSearching&&activeCategory===cat?GL_ACCENT:C.textMid,
-                whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:120}}>
+                whiteSpace:"nowrap",overflow:"hidden",textOverflow:"ellipsis",maxWidth:170}}>
                 {i+1}. {cat}
               </span>
-              <span style={{fontSize:10,color:!isSearching&&activeCategory===cat?GL_ACCENT:C.textWeak,
-                background:!isSearching&&activeCategory===cat?"#5DB99A22":C.bg,
-                borderRadius:8,padding:"1px 6px",fontWeight:500,flexShrink:0}}>
+              <span style={{fontSize:12,color:!isSearching&&activeCategory===cat?GL_ACCENT:C.textWeak,
+                background:!isSearching&&activeCategory===cat?"#2257F022":"#EDF1F6",
+                borderRadius: 999,padding:"2px 9px",fontWeight:500,flexShrink:0}}>
                 {glossary[cat]?.length||0}
               </span>
             </div>
@@ -2195,28 +2195,28 @@ function GlossaryView() {
       {/* メイン */}
       <div style={{flex:1,display:"flex",flexDirection:"column",overflow:"hidden"}}>
         {/* トップバー */}
-        <div style={{padding:"12px 18px 10px",background:C.bgCard,borderBottom:`1px solid ${C.border}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
-          <div style={{position:"relative",flex:1,maxWidth:320}}>
-            <span style={{position:"absolute",left:9,top:"50%",transform:"translateY(-50%)",color:C.textWeak,fontSize:12,pointerEvents:"none"}}>🔍</span>
+        <div style={{padding:"16px 24px",background:NX.card,borderBottom:`1px solid ${NX.line}`,display:"flex",alignItems:"center",gap:10,flexShrink:0}}>
+          <div style={{position:"relative",flex:1,maxWidth:380}}>
+            <span style={{position:"absolute",left:14,top:"50%",transform:"translateY(-50%)",pointerEvents:"none",display:"flex"}}><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke={NX.weak} strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></span>
             <input value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} placeholder="Search terms…"
-              style={{width:"100%",padding:"6px 10px 6px 28px",border:`1px solid ${C.border}`,borderRadius:7,fontSize:12,color:C.text,background:C.bg,outline:"none",boxSizing:"border-box"}}/>
+              style={{width:"100%",padding:"10px 16px 10px 38px",border:`1px solid ${NX.line}`,borderRadius: 999,fontFamily:FONT,fontSize:14,color:NX.text,background:"#F5F8FC",outline:"none",boxSizing:"border-box"}}/>
           </div>
           {!isSearching && (
             <button onClick={()=>{setAddingNew(true);setEditingId(null);}}
-              style={{display:"flex",alignItems:"center",gap:5,padding:"6px 14px",background:GL_ACCENT,color:"#fff",border:"none",borderRadius:7,fontSize:12,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap"}}>
+              style={{display:"flex",alignItems:"center",gap:5,padding:"10px 20px",background:NX.accent,color:"#fff",border:"none",borderRadius: 999,fontFamily:FONT,fontSize:14,fontWeight:600,cursor:"pointer",whiteSpace:"nowrap"}}>
               + Add term
             </button>
           )}
         </div>
 
         {/* コンテンツ */}
-        <div style={{flex:1,overflowY:"auto",padding:"16px 18px"}}>
+        <div style={{flex:1,overflowY:"auto",padding:"22px 28px"}}>
           {isSearching ? (
             searchResults.length===0 ? (
               <div style={{textAlign:"center",padding:"40px 0",color:C.textWeak,fontSize:13}}>「{searchQuery}” matches no terms</div>
             ) : (
               <>
-                <div style={{fontSize:12,color:C.textMid,marginBottom:12}}>
+                <div style={{fontSize:13,color:C.textMid,marginBottom:12}}>
                   <span style={{fontWeight:600,color:C.text}}>{searchResults.length}</span> terms found
                 </div>
                 {GLOSSARY_CATS.map(cat=>{
@@ -2224,7 +2224,7 @@ function GlossaryView() {
                   if(hits.length===0) return null;
                   return (
                     <div key={cat}>
-                      <div style={{fontSize:10,color:GL_ACCENT,fontWeight:700,letterSpacing:"0.06em",textTransform:"uppercase",marginTop:16,marginBottom:6}}>
+                      <div style={{fontSize:12,color:GL_ACCENT,fontWeight:700,letterSpacing:"0.06em",textTransform:"uppercase",marginTop:16,marginBottom:6}}>
                         ● {cat}（{hits.length}）
                       </div>
                       {hits.map(t=><TermRow key={t.id} t={t} cat={cat}/>)}
@@ -2236,25 +2236,24 @@ function GlossaryView() {
           ) : (
             <>
               <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
-                <div style={{width:7,height:7,borderRadius:"50%",background:GL_ACCENT}}/>
-                <div style={{fontSize:15,fontWeight:700,color:C.text}}>{activeCategory}</div>
-                <div style={{fontSize:12,color:C.textWeak,marginLeft:"auto"}}>{currentTerms.length} terms</div>
+                <div style={{fontSize:20,fontWeight:700,color:NX.text}}>{activeCategory}</div>
+                <div style={{fontSize:13,color:C.textWeak,marginLeft:"auto"}}>{currentTerms.length} terms</div>
               </div>
               {addingNew && (
-                <div style={{display:"grid",gridTemplateColumns:"200px 1fr 64px",alignItems:"start",gap:12,padding:"9px 8px",borderRadius:6,background:C.bg,marginBottom:8,border:`1px solid ${GL_ACCENT}40`}}>
+                <div style={{display:"grid",gridTemplateColumns:"240px 1fr 64px",alignItems:"start",gap:12,padding:"14px",borderRadius: 18,background:"#F5F8FC",marginBottom:10,border:`1px solid ${NX.accent}40`}}>
                   <input value={newBuf.term} onChange={e=>setNewBuf(b=>({...b,term:e.target.value}))} autoFocus placeholder="Enter a term"
-                    style={{padding:"5px 8px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bgCard,outline:"none",width:"100%"}}/>
+                    style={{padding:"9px 12px",border:`1px solid ${NX.line}`,borderRadius: 12,fontSize:13,color:C.text,background:C.bgCard,outline:"none",width:"100%"}}/>
                   <textarea value={newBuf.def} onChange={e=>setNewBuf(b=>({...b,def:e.target.value}))} rows={3} placeholder="Enter the meaning"
-                    style={{padding:"5px 8px",border:`1px solid ${C.border}`,borderRadius:5,fontSize:12,color:C.text,background:C.bgCard,outline:"none",resize:"vertical",width:"100%",fontFamily:"inherit",lineHeight:1.6}}/>
+                    style={{padding:"9px 12px",border:`1px solid ${NX.line}`,borderRadius: 12,fontSize:13,color:C.text,background:C.bgCard,outline:"none",resize:"vertical",width:"100%",fontFamily:"inherit",lineHeight:1.6}}/>
                   <div style={{display:"flex",flexDirection:"column",gap:5}}>
-                    <button onClick={saveAdd} style={{padding:"4px 10px",background:GL_ACCENT,color:"#fff",border:"none",borderRadius:5,fontSize:11,fontWeight:600,cursor:"pointer"}}>Add</button>
-                    <button onClick={()=>setAddingNew(false)} style={{padding:"4px 8px",background:"none",color:C.textMid,border:`1px solid ${C.border}`,borderRadius:5,fontSize:11,cursor:"pointer"}}>Cancel</button>
+                    <button onClick={saveAdd} style={{padding:"7px 14px",background:NX.accent,color:"#fff",border:"none",borderRadius: 999,fontSize:13,fontWeight:600,cursor:"pointer"}}>Add</button>
+                    <button onClick={()=>setAddingNew(false)} style={{padding:"7px 12px",background:"#fff",color:NX.sub,border:`1px solid ${NX.line}`,borderRadius: 999,fontSize:13,cursor:"pointer"}}>Cancel</button>
                   </div>
                 </div>
               )}
-              <div style={{display:"grid",gridTemplateColumns:"200px 1fr 64px",gap:12,padding:"6px 0",borderBottom:`2px solid ${C.border}`,marginBottom:2}}>
-                <div style={{fontSize:10,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase"}}>Term</div>
-                <div style={{fontSize:10,fontWeight:700,color:C.textWeak,letterSpacing:"0.06em",textTransform:"uppercase"}}>Meaning</div>
+              <div style={{display:"grid",gridTemplateColumns:"240px 1fr 64px",gap:12,padding:"6px 0",borderBottom:`1px solid ${NX.line}`,marginBottom:2}}>
+                <div style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase"}}>Term</div>
+                <div style={{fontSize:11,fontWeight:600,color:NX.weak,letterSpacing:"0.06em",textTransform:"uppercase"}}>Meaning</div>
                 <div/>
               </div>
               {currentTerms.length===0 ? (
@@ -2267,15 +2266,15 @@ function GlossaryView() {
 
       {/* 削除確認 */}
       {deleteConfirm && (
-        <div style={{position:"fixed",inset:0,background:"rgba(26,24,51,0.3)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200}}>
-          <div style={{background:C.bgCard,borderRadius:12,padding:"22px 26px",width:340,boxShadow:"0 16px 48px rgba(0,0,0,0.10)"}}>
+        <div style={{position:"fixed",inset:0,background:"rgba(13,21,48,0.32)",display:"flex",alignItems:"center",justifyContent:"center",zIndex:200}}>
+          <div style={{background:"#fff",borderRadius:24,padding:"26px 28px",width:380,boxShadow:"0 24px 64px rgba(15,47,196,0.18)"}}>
             <div style={{fontSize:14,fontWeight:700,color:C.text,marginBottom:8}}>Delete this term?</div>
-            <div style={{fontSize:12,color:C.textMid,marginBottom:18,lineHeight:1.6}}>
+            <div style={{fontSize:13,color:C.textMid,marginBottom:18,lineHeight:1.6}}>
               「{glossary[deleteConfirm.cat]?.find(t=>t.id===deleteConfirm.id)?.term}” will be deleted. This cannot be undone.
             </div>
             <div style={{display:"flex",justifyContent:"flex-end",gap:10}}>
-              <button onClick={()=>setDeleteConfirm(null)} style={{padding:"6px 14px",background:"none",color:C.textMid,border:`1px solid ${C.border}`,borderRadius:6,fontSize:12,cursor:"pointer"}}>Cancel</button>
-              <button onClick={doDelete} style={{padding:"6px 14px",background:C.text,color:"#fff",border:"none",borderRadius:6,fontSize:12,fontWeight:600,cursor:"pointer"}}>Delete</button>
+              <button onClick={()=>setDeleteConfirm(null)} style={{padding:"9px 18px",background:"#fff",color:NX.sub,border:`1px solid ${NX.line}`,borderRadius: 999,fontFamily:FONT,fontSize:13,cursor:"pointer"}}>Cancel</button>
+              <button onClick={doDelete} style={{padding:"9px 18px",background:"#B42318",color:"#fff",border:"none",borderRadius: 999,fontFamily:FONT,fontSize:13,fontWeight:600,cursor:"pointer"}}>Delete</button>
             </div>
           </div>
         </div>
@@ -2286,9 +2285,9 @@ function GlossaryView() {
 
 // ── Gantt View ──
 const TASK_STATUS = {
-  done:    { color: C.human,    label: "Done",   bg: "#EAF8F3" },
-  active:  { color: C.thing,    label: "In progress", bg: "#F0EEFE" },
-  delay:   { color: C.critical, label: "Delayed",   bg: "#FEF2F2" },
+  done:    { color: C.human,    label: "Done",   bg: "#E4EBFD" },
+  active:  { color: C.thing,    label: "In progress", bg: "#E4EBFD" },
+  delay:   { color: C.critical, label: "Delayed",   bg: "#FDE7E4" },
   pending: { color: C.textWeak, label: "Not started", bg: C.bg },
 };
 
@@ -2318,14 +2317,14 @@ function GanttView({ project, onTaskSelect, selectedTaskId }) {
       {/* ヘッダー */}
       <div style={{ display: "flex", alignItems: "center", padding: "10px 16px", borderBottom: `1px solid ${C.border}`, background: C.bgCard }}>
         <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.thing, marginRight: 8 }} />
-        <span style={{ fontSize: 11, fontWeight: 700, color: C.textWeak, fontFamily: "'DM Mono', monospace", letterSpacing: "0.08em" }}>SCHEDULE VIEW</span>
-        <span style={{ fontSize: 10, color: C.textWeak, marginLeft: 8 }}>Click a task to edit</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: C.textWeak, fontFamily: FONT, letterSpacing: "0.08em" }}>SCHEDULE VIEW</span>
+        <span style={{ fontSize: 12, color: C.textWeak, marginLeft: 8 }}>Click a task to edit</span>
         <div style={{ flex: 1 }} />
         {/* 凡例 */}
         <div style={{ display: "flex", gap: 10 }}>
           {Object.entries(TASK_STATUS).map(([k, v]) => (
-            <div key={k} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 9, color: C.textWeak }}>
-              <div style={{ width: 8, height: 8, borderRadius: 2, background: v.color }} />
+            <div key={k} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 11, color: C.textWeak }}>
+              <div style={{ width: 8, height: 8, borderRadius: 10, background: v.color }} />
               {v.label}
             </div>
           ))}
@@ -2336,13 +2335,13 @@ function GanttView({ project, onTaskSelect, selectedTaskId }) {
       <div style={{ padding: "0 0 12px" }}>
         {/* 月ヘッダー */}
         <div style={{ display: "grid", gridTemplateColumns: "140px 1fr", borderBottom: `1px solid ${C.border}` }}>
-          <div style={{ padding: "6px 12px", fontSize: 9, color: C.textWeak, borderRight: `1px solid ${C.border}` }}>Task</div>
+          <div style={{ padding: "6px 12px", fontSize: 11, color: C.textWeak, borderRight: `1px solid ${C.border}` }}>Task</div>
           <div style={{ position: "relative", height: 24 }}>
             {months.map((m, i) => {
               const leftPct = pct(m);
               return (
                 <div key={i} style={{ position: "absolute", left: `${leftPct}%`, top: 0, height: "100%", borderLeft: `1px solid ${C.border}`, paddingLeft: 4, display: "flex", alignItems: "center" }}>
-                  <span style={{ fontSize: 8, color: C.textWeak, fontFamily: "'DM Mono', monospace", whiteSpace: "nowrap" }}>
+                  <span style={{ fontSize: 10, color: C.textWeak, fontFamily: FONT, whiteSpace: "nowrap" }}>
                     {m.getFullYear()}/{String(m.getMonth() + 1).padStart(2, "0")}
                   </span>
                 </div>
@@ -2365,7 +2364,7 @@ function GanttView({ project, onTaskSelect, selectedTaskId }) {
               {/* Task名 */}
               <div style={{ padding: "6px 12px", borderRight: `1px solid ${C.border}`, display: "flex", alignItems: "center", gap: 6 }}>
                 <div style={{ width: 5, height: 5, borderRadius: 1, background: st.color, flexShrink: 0 }} />
-                <span style={{ fontSize: 10, color: isSelected ? C.text : C.textMid, fontWeight: isSelected ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.name}</span>
+                <span style={{ fontSize: 12, color: isSelected ? C.text : C.textMid, fontWeight: isSelected ? 600 : 400, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{task.name}</span>
               </div>
               {/* バー */}
               <div style={{ position: "relative", height: 32, display: "flex", alignItems: "center" }}>
@@ -2374,12 +2373,12 @@ function GanttView({ project, onTaskSelect, selectedTaskId }) {
                   <div style={{ position: "absolute", left: `${todayPct}%`, top: 0, bottom: 0, width: 1, background: C.critical, opacity: 0.4, zIndex: 1 }} />
                 )}
                 {/* バー背景（予定） */}
-                <div style={{ position: "absolute", left: `${barLeft}%`, width: `${barWidth}%`, height: 14, background: st.color + "22", borderRadius: 3, border: `1px solid ${st.color}44` }} />
+                <div style={{ position: "absolute", left: `${barLeft}%`, width: `${barWidth}%`, height: 14, background: st.color + "22", borderRadius: 10, border: `1px solid ${st.color}44` }} />
                 {/* バー前景（Actual） */}
-                <div style={{ position: "absolute", left: `${barLeft}%`, width: `${barWidth * task.progress / 100}%`, height: 14, background: st.color, borderRadius: 3, opacity: 0.85 }} />
+                <div style={{ position: "absolute", left: `${barLeft}%`, width: `${barWidth * task.progress / 100}%`, height: 14, background: st.color, borderRadius: 10, opacity: 0.85 }} />
                 {/* 進捗% */}
                 {task.progress > 0 && (
-                  <div style={{ position: "absolute", left: `${barLeft + barWidth / 2}%`, transform: "translateX(-50%)", fontSize: 8, color: task.progress > 50 ? "#fff" : st.color, fontFamily: "'DM Mono', monospace", fontWeight: 700, zIndex: 2, pointerEvents: "none" }}>
+                  <div style={{ position: "absolute", left: `${barLeft + barWidth / 2}%`, transform: "translateX(-50%)", fontSize: 10, color: task.progress > 50 ? "#fff" : st.color, fontFamily: FONT, fontWeight: 700, zIndex: 2, pointerEvents: "none" }}>
                     {task.progress}%
                   </div>
                 )}
@@ -2426,8 +2425,8 @@ function GravityView({ project, onUpdateGravity }) {
         data: {
           labels,
           datasets: [
-            { label: "Forecast", data: plan,   borderColor: "#534AB7", borderWidth: 2, borderDash: [5,3], pointRadius: 0, fill: false, tension: 0.3 },
-            { label: "Actual", data: actual, borderColor: "#5DB99A", borderWidth: 2, pointRadius: 3,    pointBackgroundColor: "#5DB99A", fill: "-1", backgroundColor: "rgba(175,169,236,0.22)", tension: 0.3 },
+            { label: "Forecast", data: plan,   borderColor: "#1B43D6", borderWidth: 2, borderDash: [5,3], pointRadius: 0, fill: false, tension: 0.3 },
+            { label: "Actual", data: actual, borderColor: "#2257F0", borderWidth: 2, pointRadius: 3,    pointBackgroundColor: "#2257F0", fill: "-1", backgroundColor: "rgba(175,169,236,0.22)", tension: 0.3 },
           ]
         },
         options: {
@@ -2450,14 +2449,14 @@ function GravityView({ project, onUpdateGravity }) {
       <div style={{ background: NX.card, border: `1px solid ${NX.line}`, borderRadius: 24 }}>
         <div style={{ display: "flex", alignItems: "center", padding: "14px 20px", borderBottom: `1px solid ${NX.line}`, background: NX.card, borderRadius: "24px 24px 0 0" }}>
           <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.human, marginRight: 8 }} />
-          <span style={{ fontSize: 11, fontWeight: 700, color: C.textWeak, fontFamily: "'DM Mono', monospace", letterSpacing: "0.08em" }}>GRAVITY VIEW</span>
+          <span style={{ fontSize: 13, fontWeight: 700, color: C.textWeak, fontFamily: FONT, letterSpacing: "0.08em" }}>GRAVITY VIEW</span>
         </div>
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "60px 20px", gap: 12 }}>
           <div style={{ width: 48, height: 48, borderRadius: "50%", border: `2px solid ${C.border}`, display: "flex", alignItems: "center", justifyContent: "center" }}>
             <span style={{ fontSize: 20, color: C.textWeak }}>⬡</span>
           </div>
           <div style={{ fontSize: 13, fontWeight: 500, color: C.textMid }}>No data yet</div>
-          <div style={{ fontSize: 11, color: C.textWeak, textAlign: "center", lineHeight: 1.6 }}>Once a WBS, schedule or meeting notes are added,<br />the Gravity graph will be generated</div>
+          <div style={{ fontSize: 13, color: C.textWeak, textAlign: "center", lineHeight: 1.6 }}>Once a WBS, schedule or meeting notes are added,<br />the Gravity graph will be generated</div>
         </div>
       </div>
     );
@@ -2467,17 +2466,17 @@ function GravityView({ project, onUpdateGravity }) {
 
   const nodeColor = (n) => {
     const r = n.coupling / maxC;
-    if (r > 0.80) return { fill: "#534AB7", stroke: "#3C3489", text: "#EEEDFE" };
-    if (r > 0.60) return { fill: "#6C5CE7", stroke: "#534AB7", text: "#EEEDFE" };
-    if (n.type === "S") return { fill: "#6C5CE7", stroke: "#4A3FB8", text: "#F0EEFE" };
-    return { fill: "#5DB99A", stroke: "#0F6E56", text: "#04342C" };
+    if (r > 0.80) return { fill: "#1B43D6", stroke: "#1B43D6", text: "#FFFFFF" };
+    if (r > 0.60) return { fill: "#2257F0", stroke: "#2257F0", text: "#FFFFFF" };
+    if (n.type === "S") return { fill: "#8FA8F0", stroke: "#8FA8F0", text: "#0D1530" };
+    return { fill: "#DCE6FD", stroke: "#8FA8F0", text: "#0D1530" };
   };
 
   const edgeStyle = (w) => {
-    if (w >= 4)   return { stroke: "#534AB7", width: w * 1.1, opacity: 0.72 };
-    if (w >= 3)   return { stroke: "#7B74D4", width: w * 0.7, opacity: 0.62 };
-    if (w >= 2)   return { stroke: "#AFA9EC", width: w * 0.5, opacity: 0.55 };
-    return              { stroke: "#C8EDE3", width: 1.0,     opacity: 0.45 };
+    if (w >= 4)   return { stroke: "#1B43D6", width: w * 1.1, opacity: 0.72 };
+    if (w >= 3)   return { stroke: "#4F78F2", width: w * 0.7, opacity: 0.62 };
+    if (w >= 2)   return { stroke: "#8FA8F0", width: w * 0.5, opacity: 0.55 };
+    return              { stroke: "#DCE6FD", width: 1.0,     opacity: 0.45 };
   };
 
   const avgCoupling = (gravNodes.reduce((a, n) => a + n.coupling, 0) / gravNodes.length).toFixed(1);
@@ -2515,7 +2514,7 @@ function GravityView({ project, onUpdateGravity }) {
   const catCountsGV = Object.fromEntries(Object.keys(CAT_NEW).map(c => [c, gravNodes.filter(n => n.category === c).length]));
   const segBtn = (on) => ({ padding: "7px 18px", borderRadius: 999, border: `1px solid ${on ? "color-mix(in srgb, " + NX.accent + " 35%, #fff)" : "transparent"}`, background: on ? "color-mix(in srgb, " + NX.accent + " 12%, #fff)" : "transparent", color: on ? NX.accent : "#3F4A66", fontSize: 14, fontWeight: on ? 600 : 500, cursor: "pointer", fontFamily: "inherit" });
   const cardBox = { background: NX.card, border: `1px solid ${NX.line}`, borderRadius: 24 };
-  const labelCap = { fontSize: 11.5, color: NX.weak, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" };
+  const labelCap = { fontSize: 13, color: NX.weak, fontWeight: 600, letterSpacing: "0.08em", textTransform: "uppercase" };
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -2557,7 +2556,7 @@ function GravityView({ project, onUpdateGravity }) {
             <ProjectGravityGraph key={project?.id} nodes={gravNodes} edges={edges} selectedNode={selectedNode} onSelectNode={setSelectedNode} onSimulate={setSimCoupling} draggable={true} size="page" query={graphQuery} />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <span style={{ padding: "6px 14px", borderRadius: 12, background: "#fff", border: `1px solid ${NX.line}`, fontSize: 13, color: "#2A3350" }}>{gravNodes.length} nodes · {edges.length} relations</span>
-              <span style={{ fontSize: 12, color: NX.weak }}>Semantic Space · MDM Engine</span>
+              <span style={{ fontSize: 13, color: NX.weak }}>Semantic Space · MDM Engine</span>
             </div>
           </div>
 
@@ -2569,7 +2568,7 @@ function GravityView({ project, onUpdateGravity }) {
                 { label: "High-gravity nodes", value: String(highGravity), bg: highGravity ? "#FDE7E4" : "#E1F4EC", fg: highGravity ? "#9C1F14" : "#0B6B53" },
               ].map((m, i) => (
                 <div key={i} style={{ background: m.bg, borderRadius: 16, padding: "10px 14px" }}>
-                  <div style={{ fontSize: 12, color: "#3F4A66" }}>{m.label}</div>
+                  <div style={{ fontSize: 13, color: "#3F4A66" }}>{m.label}</div>
                   <div style={{ fontSize: 24, fontWeight: 700, color: m.fg, lineHeight: 1.2 }}>{m.value}</div>
                 </div>
               ))}
@@ -2578,7 +2577,7 @@ function GravityView({ project, onUpdateGravity }) {
             <div>
               <div style={{ ...labelCap, marginBottom: 8, display: "flex", alignItems: "center", gap: 8 }}>
                 Gravity ranking
-                {simCoupling && <span style={{ fontSize: 11, fontWeight: 600, color: "#8A5300", background: "#FFF1D6", border: "1px solid #F5DDA6", borderRadius: 999, padding: "1px 8px", textTransform: "none", letterSpacing: 0 }}>Estimated</span>}
+                {simCoupling && <span style={{ fontSize: 13, fontWeight: 600, color: "#8A5300", background: "#FFF1D6", border: "1px solid #F5DDA6", borderRadius: 999, padding: "1px 8px", textTransform: "none", letterSpacing: 0 }}>Estimated</span>}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 250, overflowY: "auto" }}>
                 {[...gravNodes].sort((a, b) => (simCoupling ? (simCoupling[b.id] ?? 0) - (simCoupling[a.id] ?? 0) : b.coupling - a.coupling)).slice(0, 30).map((n, i) => {
@@ -2593,7 +2592,7 @@ function GravityView({ project, onUpdateGravity }) {
                       <div style={{ flex: 1, height: 5, background: "#E7ECF4", borderRadius: 99, overflow: "hidden" }}>
                         <div style={{ height: "100%", width: `${pct}%`, background: simCoupling ? "#E39A1F" : NX.accent, borderRadius: 99, opacity: 0.85 }} />
                       </div>
-                      <span style={{ fontSize: 12, color: NX.sub, width: 24, textAlign: "right", fontWeight: 600 }}>{cVal.toFixed(1)}</span>
+                      <span style={{ fontSize: 13, color: NX.sub, width: 24, textAlign: "right", fontWeight: 600 }}>{cVal.toFixed(1)}</span>
                     </div>
                   );
                 })}
@@ -2623,8 +2622,8 @@ function GravityView({ project, onUpdateGravity }) {
                       return (
                         <div key={i}>
                           <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 3 }}>
-                            <span style={{ fontSize: 12, color: NX.weak }}>{m.label}</span>
-                            <span style={{ fontSize: 12, fontWeight: 700, color: c }}>{m.value}{m.suffix || ""}</span>
+                            <span style={{ fontSize: 13, color: NX.weak }}>{m.label}</span>
+                            <span style={{ fontSize: 13, fontWeight: 700, color: c }}>{m.value}{m.suffix || ""}</span>
                           </div>
                           <Bar value={m.suffix ? m.value : m.value / m.max * 100} color={c} height={4} />
                         </div>
@@ -2655,14 +2654,14 @@ function GravityView({ project, onUpdateGravity }) {
               { label: "velocity trend", value: "↓12%", color: C.human },
               { label: "on-track prob.", value: "34%", color: C.human },
             ].map((m, i) => (
-              <div key={i} style={{ background: C.bg, borderRadius: 6, padding: "8px 10px" }}>
-                <div style={{ fontSize: 9, color: C.textWeak, marginBottom: 2 }}>{m.label}</div>
-                <div style={{ fontSize: 16, fontWeight: 700, color: m.color, fontFamily: "'DM Mono', monospace" }}>{m.value}</div>
+              <div key={i} style={{ background: C.bg, borderRadius: 10, padding: "8px 10px" }}>
+                <div style={{ fontSize: 11, color: C.textWeak, marginBottom: 2 }}>{m.label}</div>
+                <div style={{ fontSize: 16, fontWeight: 700, color: m.color, fontFamily: FONT }}>{m.value}</div>
               </div>
             ))}
           </div>
 
-          <div style={{ fontSize: 10, color: C.textWeak, fontFamily: "'DM Mono', monospace", marginBottom: 8, letterSpacing: "0.06em" }}>
+          <div style={{ fontSize: 12, color: C.textWeak, fontFamily: FONT, marginBottom: 8, letterSpacing: "0.06em" }}>
             Forecast vs actual drift
           </div>
           <div style={{ position: "relative", width: "100%", height: 180 }}>
@@ -2670,18 +2669,18 @@ function GravityView({ project, onUpdateGravity }) {
           </div>
           <div style={{ display: "flex", gap: 16, marginTop: 8 }}>
             {[
-              { color: "#534AB7", label: "Forecast", dash: true },
-              { color: "#5DB99A", label: "Actual", dash: false },
+              { color: "#1B43D6", label: "Forecast", dash: true },
+              { color: "#2257F0", label: "Actual", dash: false },
             ].map((l, i) => (
-              <div key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, color: C.textWeak }}>
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: C.textWeak }}>
                 <svg width={20} height={4}>
                   <line x1={0} y1={2} x2={20} y2={2} stroke={l.color} strokeWidth={2} strokeDasharray={l.dash ? "4 2" : "none"} strokeLinecap="round" />
                 </svg>
                 {l.label}
               </div>
             ))}
-            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 10, color: C.textWeak }}>
-              <div style={{ width: 12, height: 8, background: "#AFA9EC", opacity: 0.35, borderRadius: 2 }} />
+            <div style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12, color: C.textWeak }}>
+              <div style={{ width: 12, height: 8, background: "#8FA8F0", opacity: 0.35, borderRadius: 10 }} />
               drift zone
             </div>
           </div>
@@ -2689,7 +2688,7 @@ function GravityView({ project, onUpdateGravity }) {
       )}
 
       {/* Footer */}
-      <div style={{ fontSize: 12, color: NX.weak, padding: "0 4px" }}>Generated from Semantic Space  —  MDM Engine  ·　Dependency Strength　·　Change Probability　·　Communication Frequency　·　Coupling Score</div>
+      <div style={{ fontSize: 13, color: NX.weak, padding: "0 4px" }}>Generated from Semantic Space  —  MDM Engine  ·　Dependency Strength　·　Change Probability　·　Communication Frequency　·　Coupling Score</div>
       {addPopup && (
         <>
           <div onClick={() => setAddPopup(null)} style={{ position: "fixed", inset: 0, background: "rgba(26,24,51,0.22)", zIndex: 200, backdropFilter: "blur(2px)" }} />
@@ -2699,14 +2698,14 @@ function GravityView({ project, onUpdateGravity }) {
               <>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text, marginBottom: 14 }}>Add to Semantic Space</div>
                 <button onClick={() => setAddPopup("node")}
-                  style={{ width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 8, border: `1px solid ${C.border}`, borderRadius: 8, background: C.bg, cursor: "pointer" }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>+ Add node</div>
-                  <div style={{ fontSize: 10, color: C.textWeak, marginTop: 2 }}>Add one new concept, person, deliverable, etc.</div>
+                  style={{ width: "100%", textAlign: "left", padding: "10px 12px", marginBottom: 8, border: `1px solid ${C.border}`, borderRadius: 10, background: C.bg, cursor: "pointer" }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>+ Add node</div>
+                  <div style={{ fontSize: 12, color: C.textWeak, marginTop: 2 }}>Add one new concept, person, deliverable, etc.</div>
                 </button>
                 <button onClick={() => setAddPopup("edge")}
-                  style={{ width: "100%", textAlign: "left", padding: "10px 12px", border: `1px solid ${C.border}`, borderRadius: 8, background: C.bg, cursor: "pointer" }}>
-                  <div style={{ fontSize: 12, fontWeight: 700, color: C.text }}>+ Add edge</div>
-                  <div style={{ fontSize: 10, color: C.textWeak, marginTop: 2 }}>Add one relation between existing nodes</div>
+                  style={{ width: "100%", textAlign: "left", padding: "10px 12px", border: `1px solid ${C.border}`, borderRadius: 10, background: C.bg, cursor: "pointer" }}>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>+ Add edge</div>
+                  <div style={{ fontSize: 12, color: C.textWeak, marginTop: 2 }}>Add one relation between existing nodes</div>
                 </button>
               </>
             )}
@@ -2714,19 +2713,19 @@ function GravityView({ project, onUpdateGravity }) {
             {addPopup === "node" && (
               <>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text, marginBottom: 14 }}>Add node</div>
-                <label style={{ fontSize: 10, color: C.textWeak, display: "block", marginBottom: 4 }}>Node name</label>
+                <label style={{ fontSize: 12, color: C.textWeak, display: "block", marginBottom: 4 }}>Node name</label>
                 <input value={newNodeForm.id} onChange={e => setNewNodeForm(f => ({ ...f, id: e.target.value }))}
                   placeholder="e.g. Recovery plan" autoFocus
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12, border: `1px solid ${C.border}`, borderRadius: 6, marginBottom: 12, fontFamily: "'Noto Sans JP', sans-serif" }} />
-                <label style={{ fontSize: 10, color: C.textWeak, display: "block", marginBottom: 4 }}>Category</label>
+                  style={{ width: "100%", padding: "7px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, marginBottom: 12, fontFamily: FONT }} />
+                <label style={{ fontSize: 12, color: C.textWeak, display: "block", marginBottom: 4 }}>Category</label>
                 <select value={newNodeForm.category} onChange={e => setNewNodeForm(f => ({ ...f, category: e.target.value }))}
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12, border: `1px solid ${C.border}`, borderRadius: 6, marginBottom: 16, fontFamily: "'Noto Sans JP', sans-serif" }}>
+                  style={{ width: "100%", padding: "7px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, marginBottom: 16, fontFamily: FONT }}>
                   {["Concept", "Organization", "Process", "Issue", "Artifact"].map(c => <option key={c} value={c}>{c}</option>)}
                 </select>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button onClick={() => setAddPopup("menu")} style={{ flex: 1, padding: "8px 0", fontSize: 11.5, border: `1px solid ${C.border}`, borderRadius: 6, background: "transparent", color: C.textMid, cursor: "pointer" }}>Back</button>
+                  <button onClick={() => setAddPopup("menu")} style={{ flex: 1, padding: "8px 0", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, background: "transparent", color: C.textMid, cursor: "pointer" }}>Back</button>
                   <button onClick={handleAddNode} disabled={!newNodeForm.id.trim()}
-                    style={{ flex: 1, padding: "8px 0", fontSize: 11.5, fontWeight: 700, border: "none", borderRadius: 6, background: newNodeForm.id.trim() ? C.human : C.border, color: "#fff", cursor: newNodeForm.id.trim() ? "pointer" : "default" }}>Add</button>
+                    style={{ flex: 1, padding: "8px 0", fontSize: 13, fontWeight: 700, border: "none", borderRadius: 10, background: newNodeForm.id.trim() ? C.human : C.border, color: "#fff", cursor: newNodeForm.id.trim() ? "pointer" : "default" }}>Add</button>
                 </div>
               </>
             )}
@@ -2734,27 +2733,27 @@ function GravityView({ project, onUpdateGravity }) {
             {addPopup === "edge" && (
               <>
                 <div style={{ fontSize: 12.5, fontWeight: 700, color: C.text, marginBottom: 14 }}>Add edge</div>
-                <label style={{ fontSize: 10, color: C.textWeak, display: "block", marginBottom: 4 }}>From</label>
+                <label style={{ fontSize: 12, color: C.textWeak, display: "block", marginBottom: 4 }}>From</label>
                 <select value={newEdgeForm.source} onChange={e => setNewEdgeForm(f => ({ ...f, source: e.target.value }))}
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12, border: `1px solid ${C.border}`, borderRadius: 6, marginBottom: 10 }}>
+                  style={{ width: "100%", padding: "7px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, marginBottom: 10 }}>
                   <option value="">Select</option>
                   {gravNodes.map(n => <option key={n.id} value={n.id}>{n.id}</option>)}
                 </select>
-                <label style={{ fontSize: 10, color: C.textWeak, display: "block", marginBottom: 4 }}>To</label>
+                <label style={{ fontSize: 12, color: C.textWeak, display: "block", marginBottom: 4 }}>To</label>
                 <select value={newEdgeForm.target} onChange={e => setNewEdgeForm(f => ({ ...f, target: e.target.value }))}
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12, border: `1px solid ${C.border}`, borderRadius: 6, marginBottom: 10 }}>
+                  style={{ width: "100%", padding: "7px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, marginBottom: 10 }}>
                   <option value="">Select</option>
                   {gravNodes.map(n => <option key={n.id} value={n.id}>{n.id}</option>)}
                 </select>
-                <label style={{ fontSize: 10, color: C.textWeak, display: "block", marginBottom: 4 }}>Relation type</label>
+                <label style={{ fontSize: 12, color: C.textWeak, display: "block", marginBottom: 4 }}>Relation type</label>
                 <select value={newEdgeForm.edge_type} onChange={e => setNewEdgeForm(f => ({ ...f, edge_type: e.target.value }))}
-                  style={{ width: "100%", padding: "7px 10px", fontSize: 12, border: `1px solid ${C.border}`, borderRadius: 6, marginBottom: 16 }}>
+                  style={{ width: "100%", padding: "7px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, marginBottom: 16 }}>
                   {["Structural", "Dependency", "Temporal", "Governance", "Knowledge"].map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
                 <div style={{ display: "flex", gap: 8 }}>
-                  <button onClick={() => setAddPopup("menu")} style={{ flex: 1, padding: "8px 0", fontSize: 11.5, border: `1px solid ${C.border}`, borderRadius: 6, background: "transparent", color: C.textMid, cursor: "pointer" }}>Back</button>
+                  <button onClick={() => setAddPopup("menu")} style={{ flex: 1, padding: "8px 0", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 10, background: "transparent", color: C.textMid, cursor: "pointer" }}>Back</button>
                   <button onClick={handleAddEdge} disabled={!newEdgeForm.source || !newEdgeForm.target || newEdgeForm.source === newEdgeForm.target}
-                    style={{ flex: 1, padding: "8px 0", fontSize: 11.5, fontWeight: 700, border: "none", borderRadius: 6, background: (newEdgeForm.source && newEdgeForm.target && newEdgeForm.source !== newEdgeForm.target) ? C.human : C.border, color: "#fff", cursor: "pointer" }}>Add</button>
+                    style={{ flex: 1, padding: "8px 0", fontSize: 13, fontWeight: 700, border: "none", borderRadius: 10, background: (newEdgeForm.source && newEdgeForm.target && newEdgeForm.source !== newEdgeForm.target) ? C.human : C.border, color: "#fff", cursor: "pointer" }}>Add</button>
                 </div>
               </>
             )}
@@ -2768,21 +2767,21 @@ function GravityView({ project, onUpdateGravity }) {
 
 function ProjectListRow({ project, selected, onClick, onArchive, onRestore }) {
   const st = STATUS[project.status];
-  const scoreBadge = { critical: { bg: "#FEF2F2", color: C.critical }, warn: { bg: "#FFFBEB", color: "#92400E" }, healthy: { bg: "#F0FDF4", color: "#166534" } }[project.status] || { bg: C.bg, color: C.textMid };
+  const scoreBadge = { critical: { bg: "#FDE7E4", color: C.critical }, warn: { bg: "#FFF1D6", color: "#8A5300" }, healthy: { bg: "#E1F4EC", color: "#0B6B53" } }[project.status] || { bg: C.bg, color: C.textMid };
   const critCount = project.alerts.filter(a => a.level === "critical").length;
   return (
-    <div onClick={() => onClick(project)} style={{ position: "relative", padding: "10px 14px", background: selected ? C.bg : C.bgCard, borderLeft: "3px solid transparent", borderBottom: `1px solid ${C.border}`, cursor: "pointer", transition: "background 0.1s" }}
-      onMouseEnter={e => { if (!selected) e.currentTarget.style.background = C.bg; }}
-      onMouseLeave={e => { if (!selected) e.currentTarget.style.background = C.bgCard; }}
+    <div onClick={() => onClick(project)} style={{ position: "relative", padding: "14px 18px", background: selected ? "#EEF3FF" : "#fff", borderLeft: `3px solid ${selected ? NX.accent : "transparent"}`, borderBottom: `1px solid ${NX.line}`, cursor: "pointer", transition: "background 0.1s" }}
+      onMouseEnter={e => { if (!selected) e.currentTarget.style.background = "#F5F8FC"; }}
+      onMouseLeave={e => { if (!selected) e.currentTarget.style.background = "#fff"; }}
     >
       {project.isSample && (
-        <span style={{ position: "absolute", top: 8, right: 10, fontSize: 8, fontWeight: 600, color: C.textWeak, letterSpacing: "0.05em", fontFamily: "'DM Mono', monospace", opacity: 0.55 }}>
+        <span style={{ position: "absolute", top: 12, right: 14, fontSize: 10, fontWeight: 600, color: NX.weak, letterSpacing: "0.06em", fontFamily: FONT }}>
           SAMPLE
         </span>
       )}
       {!project.isSample && onArchive && (
         <button onClick={e => { e.stopPropagation(); onArchive(project); }} title="Archive"
-          style={{ position: "absolute", top: 6, right: 8, fontSize: 9, color: C.textWeak, background: "none", border: "none", cursor: "pointer", padding: 3, opacity: 0.5, lineHeight: 1 }}
+          style={{ position: "absolute", top: 10, right: 12, fontSize: 12, color: C.textWeak, background: "none", border: "none", cursor: "pointer", padding: 3, opacity: 0.5, lineHeight: 1 }}
           onMouseEnter={e => e.currentTarget.style.opacity = 1}
           onMouseLeave={e => e.currentTarget.style.opacity = 0.5}>
           🗄
@@ -2790,32 +2789,32 @@ function ProjectListRow({ project, selected, onClick, onArchive, onRestore }) {
       )}
       {onRestore && (
         <button onClick={e => { e.stopPropagation(); onRestore(project); }}
-          style={{ position: "absolute", top: 6, right: 8, fontSize: 9, fontWeight: 600, color: C.human, background: "#EAF8F3", border: `1px solid ${C.weak}`, borderRadius: 4, padding: "2px 7px", cursor: "pointer" }}>
+          style={{ position: "absolute", top: 6, right: 8, fontSize: 11, fontWeight: 600, color: NX.pm, background: "#E4EBFD", border: "1px solid #CADCF7", borderRadius: 999, padding: "3px 10px", cursor: "pointer" }}>
           Restore
         </button>
       )}
-      <div style={{ fontSize: 9, color: C.textWeak, fontFamily: "'DM Mono', monospace", marginBottom: 2 }}>{project.code}</div>
-      <div style={{ fontSize: 12, fontWeight: 600, color: C.text, marginBottom: 6 }}>{project.name}</div>
+      <div style={{ fontSize: 11, color: NX.weak, fontFamily: FONT, marginBottom: 2 }}>{project.code}</div>
+      <div style={{ fontSize: 14, fontWeight: 600, color: NX.text, marginBottom: 8 }}>{project.name}</div>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4 }}>
-        <span style={{ fontSize: 10, color: C.textMid }}>PM　{project.stakeholderNames?.n2?.name || project.owner?.split(" ")[0] || ""}</span>
-        <span style={{ fontSize: 10, fontWeight: 600, padding: "1px 7px", borderRadius: 4, background: scoreBadge.bg, color: scoreBadge.color, fontFamily: "'DM Mono', monospace" }}>{to10(project.score)} / 10</span>
+        <span style={{ fontSize: 12, color: NX.sub }}>PM　{project.stakeholderNames?.n2?.name || project.owner?.split(" ")[0] || ""}</span>
+        <span style={{ fontSize: 12, fontWeight: 600, padding: "2px 10px", borderRadius: 999, background: scoreBadge.bg, color: scoreBadge.color, fontFamily: FONT }}>{to10(project.score)} / 10</span>
       </div>
       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-        <span style={{ fontSize: 9, color: C.textWeak }}>〆 {project.due}</span>
-        <span style={{ fontSize: 9, color: C.textMid }}>{project.daysLeft}d left</span>
+        <span style={{ fontSize: 11, color: NX.weak }}>Due {project.due}</span>
+        <span style={{ fontSize: 11, color: NX.sub }}>{project.daysLeft}d left</span>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-        {[{ l: "S", v: project.staticScore, c: C.thing }, { l: "D", v: project.dynamicScore, c: C.human }].map(ax => (
+        {[{ l: "S", v: project.staticScore, c: AXIS.S.color }, { l: "D", v: project.dynamicScore, c: AXIS.D.color }].map(ax => (
           <div key={ax.l} style={{ display: "flex", gap: 5, alignItems: "center" }}>
-            <span style={{ fontSize: 8, color: C.textWeak, fontFamily: "'DM Mono', monospace", width: 10 }}>{ax.l}</span>
-            <Bar value={ax.v} color={ax.c} height={3} />
-            <span style={{ fontSize: 9, color: C.textMid, fontFamily: "'DM Mono', monospace", width: 18, textAlign: "right" }}>{to10(ax.v)}</span>
+            <span style={{ fontSize: 10, fontWeight: 600, color: NX.weak, fontFamily: FONT, width: 12 }}>{ax.l}</span>
+            <Bar value={ax.v} color={ax.c} height={5} />
+            <span style={{ fontSize: 11, color: NX.sub, fontFamily: FONT, width: 22, textAlign: "right" }}>{to10(ax.v)}</span>
           </div>
         ))}
       </div>
       {critCount > 0 && (
         <div style={{ marginTop: 6 }}>
-          <span style={{ fontSize: 9, fontWeight: 600, padding: "1px 6px", borderRadius: 3, background: "#FEF2F2", color: C.critical }}>Critical {critCount}</span>
+          <span style={{ fontSize: 11, fontWeight: 600, padding: "2px 9px", borderRadius: 999, background: "#FDE7E4", color: "#B42318" }}>Critical {critCount}</span>
         </div>
       )}
     </div>
@@ -2841,16 +2840,16 @@ const DYNAMIC_FIELDS = [
 function InputBox({ field, value, onChange, axis, invalid }) {
   const [focused, setFocused] = useState(false);
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-        <span style={{ fontSize: 11, fontWeight: 600, color: C.text }}>
+        <span style={{ fontSize: 13, fontWeight: 600, color: NX.text }}>
           {field.label}{field.required && <span style={{ color: C.critical, marginLeft: 3 }}>*</span>}
         </span>
-        {invalid && <span style={{ fontSize: 9.5, color: C.critical, fontWeight: 600 }}>Required</span>}
+        {invalid && <span style={{ fontSize: 12, color: "#B42318", fontWeight: 600 }}>Required</span>}
       </div>
       <textarea value={value} onChange={e => onChange(field.key, e.target.value)} placeholder={field.placeholder} rows={2}
         onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-        style={{ border: `1.5px solid ${invalid ? C.critical : (focused ? C.textMid : C.border)}`, borderRadius: 8, padding: "8px 10px", fontSize: 12, color: C.text, background: invalid ? "#FEF2F2" : C.bgCard, outline: "none", resize: "none", fontFamily: "'Noto Sans JP', sans-serif", lineHeight: 1.6, transition: "border-color 0.15s" }} />
+        style={{ border: `1.5px solid ${invalid ? "#D92D20" : (focused ? NX.accent : NX.line)}`, borderRadius: 14, padding: "11px 14px", fontSize: 14, color: NX.text, background: invalid ? "#FDE7E4" : "#F5F8FC", outline: "none", resize: "none", fontFamily: FONT, lineHeight: 1.6, transition: "border-color 0.15s" }} />
     </div>
   );
 }
@@ -2964,48 +2963,47 @@ function CreateProjectModal({ visible, onClose, onCreated, nextCode }) {
   if (!visible) return null;
   return (
     <>
-      <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(26,24,51,0.22)", zIndex: 200, backdropFilter: "blur(2px)" }} />
-      <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: 680, maxHeight: "88vh", background: C.bgCard, border: `1.5px solid ${C.border}`, borderRadius: 16, boxShadow: "0 32px 80px rgba(0,0,0,0.12)", zIndex: 201, display: "flex", flexDirection: "column", overflow: "hidden" }}>
+      <div onClick={onClose} style={{ position: "fixed", inset: 0, background: "rgba(13,21,48,0.32)", zIndex: 200, backdropFilter: "blur(2px)" }} />
+      <div style={{ position: "fixed", top: "50%", left: "50%", transform: "translate(-50%, -50%)", width: 780, maxHeight: "calc(88vh / var(--ui-scale, 1))", background: C.bgCard, border: `1px solid ${NX.line}`, borderRadius: 28, boxShadow: "0 32px 80px rgba(15,47,196,0.20)", zIndex: 201, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         {/* Header */}
-        <div style={{ padding: "14px 20px", borderBottom: `1px solid ${C.border}`, display: "flex", alignItems: "center", gap: 12 }}>
-          <div style={{ width: 7, height: 7, borderRadius: "50%", background: C.human }} />
+        <div style={{ padding: "22px 28px", borderBottom: `1px solid ${NX.line}`, display: "flex", alignItems: "center", gap: 12 }}>
           <div>
-            <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>New project</div>
-            <div style={{ fontSize: 10, color: C.textWeak, fontFamily: "'DM Mono', monospace" }}>{nextCode}</div>
+            <div style={{ fontSize: 20, fontWeight: 700, color: NX.text }}>New project</div>
+            <div style={{ fontSize: 12, color: NX.weak, fontFamily: FONT, marginTop: 2 }}>{nextCode}</div>
           </div>
           <div style={{ flex: 1 }} />
-          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: C.textWeak, fontSize: 18 }}>×</button>
+          <button onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer", color: NX.weak, fontSize: 24 }}>×</button>
         </div>
         {/* Drop zone */}
         <div onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); if (e.dataTransfer.files[0]) handleFile(e.dataTransfer.files[0]); }}
-          style={{ margin: "12px 20px 0", padding: "12px 16px", border: `1.5px dashed ${fileStatus === "done" ? C.thing : C.mid}`, borderRadius: 10, background: fileStatus === "done" ? "#EAF8F3" : C.bg, display: "flex", alignItems: "center", gap: 12 }}>
+          style={{ margin: "18px 28px 0", padding: "16px 20px", border: `1.5px dashed ${fileStatus === "done" ? "#22A06B" : "#8FA8F0"}`, borderRadius: 20, background: fileStatus === "done" ? "#E1F4EC" : "#F5F8FC", display: "flex", alignItems: "center", gap: 12 }}>
           <span style={{ fontSize: 18 }}>{fileStatus === "loading" ? "⏳" : fileStatus === "done" ? "✅" : "📎"}</span>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 11, fontWeight: 600, color: fileStatus === "done" ? C.thing : C.text }}>
+            <div style={{ fontSize: 14, fontWeight: 600, color: fileStatus === "done" ? "#0B6B53" : NX.text }}>
               {fileStatus === "loading" ? "AI is analyzing the file…" : fileStatus === "done" ? "Loaded — form filled in automatically" : "Drop a WBS, requirements doc or assumptions sheet here"}
             </div>
-            <div style={{ fontSize: 10, color: C.textWeak, marginTop: 2 }}>{fileStatus === null && "Supports CSV, TXT and Markdown"}</div>
+            <div style={{ fontSize: 12, color: NX.weak, marginTop: 2 }}>{fileStatus === null && "Supports CSV, TXT and Markdown"}</div>
           </div>
-          <label style={{ fontSize: 11, color: C.human, background: "#EAF8F3", border: `1px solid ${C.weak}`, borderRadius: 6, padding: "5px 12px", cursor: "pointer", flexShrink: 0 }}>
+          <label style={{ fontSize: 13, fontWeight: 600, color: NX.pm, background: "#E4EBFD", border: "1px solid #CADCF7", borderRadius: 999, padding: "8px 16px", cursor: "pointer", flexShrink: 0 }}>
             Choose a file<input type="file" accept=".csv,.txt,.md" onChange={e => { if (e.target.files[0]) handleFile(e.target.files[0]); }} style={{ display: "none" }} />
           </label>
         </div>
         {/* Form */}
-        <div style={{ flex: 1, overflow: "auto", padding: "14px 20px 0" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div style={{ flex: 1, overflow: "auto", padding: "20px 28px 0" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 28 }}>
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, paddingBottom: 8, borderBottom: `1px solid ${C.border}` }}>
-                <span style={{ fontSize: 10, fontWeight: 700, color: C.textWeak, fontFamily: "'DM Mono', monospace", letterSpacing: "0.08em" }}>STATIC — Planning & control</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 14, paddingBottom: 10, borderBottom: `1px solid ${NX.line}` }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: NX.weak, fontFamily: FONT, letterSpacing: "0.06em", textTransform: "uppercase" }}>Static · Planning & control</span>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 {STATIC_FIELDS.map(f => <InputBox key={f.key} field={f} value={form[f.key] || ""} onChange={setField} axis="S" invalid={invalidFields.includes(f.key)} />)}
               </div>
             </div>
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 10, paddingBottom: 8, borderBottom: `1px solid ${C.border}` }}>
-                <span style={{ fontSize: 10, fontWeight: 700, color: C.textWeak, fontFamily: "'DM Mono', monospace", letterSpacing: "0.08em" }}>DYNAMIC — Organization & people</span>
+              <div style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 14, paddingBottom: 10, borderBottom: `1px solid ${NX.line}` }}>
+                <span style={{ fontSize: 11, fontWeight: 600, color: NX.weak, fontFamily: FONT, letterSpacing: "0.06em", textTransform: "uppercase" }}>Dynamic · Organization & people</span>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+              <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                 {DYNAMIC_FIELDS.map(f => <InputBox key={f.key} field={f} value={form[f.key] || ""} onChange={setField} axis="D" invalid={invalidFields.includes(f.key)} />)}
               </div>
             </div>
@@ -3013,17 +3011,17 @@ function CreateProjectModal({ visible, onClose, onCreated, nextCode }) {
           <div style={{ height: 20 }} />
         </div>
         {/* Footer */}
-        <div style={{ padding: "12px 20px", borderTop: `1px solid ${C.border}`, display: "flex", flexDirection: "column", gap: 8, background: C.bg }}>
+        <div style={{ padding: "16px 28px", borderTop: `1px solid ${NX.line}`, display: "flex", flexDirection: "column", gap: 10, background: "#F5F8FC" }}>
           {createError && (
-            <div style={{ fontSize: 11, color: C.critical, background: "#FEF2F2", border: `1px solid ${C.critical}33`, borderRadius: 6, padding: "6px 10px" }}>
+            <div style={{ fontSize: 13, color: "#B42318", background: "#FDE7E4", border: "1px solid #F6CBC5", borderRadius: 12, padding: "9px 14px" }}>
               {createError}
             </div>
           )}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ fontSize: 10, color: C.textWeak }}><span style={{ color: C.critical }}>*</span>  is required</div>
+          <div style={{ fontSize: 12, color: NX.weak }}><span style={{ color: "#D92D20" }}>*</span>  is required</div>
           <div style={{ display: "flex", gap: 8 }}>
-            <button onClick={onClose} style={{ fontSize: 12, color: C.textMid, background: "none", border: `1px solid ${C.border}`, borderRadius: 8, padding: "8px 18px", cursor: "pointer" }}>Cancel</button>
-            <button onClick={handleCreate} disabled={creating} style={{ fontSize: 12, fontWeight: 700, color: "#fff", background: creating ? C.textWeak : C.human, border: "none", borderRadius: 8, padding: "8px 24px", cursor: creating ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8 }}>
+            <button onClick={onClose} style={{ fontSize: 14, fontWeight: 600, color: NX.sub, background: "#fff", border: `1px solid ${NX.line}`, borderRadius: 999, padding: "10px 22px", fontFamily: FONT, cursor: "pointer" }}>Cancel</button>
+            <button onClick={handleCreate} disabled={creating} style={{ fontSize: 14, fontWeight: 700, color: "#fff", background: creating ? NX.weak : NX.accent, border: "none", borderRadius: 999, padding: "10px 26px", fontFamily: FONT, cursor: creating ? "default" : "pointer", display: "flex", alignItems: "center", gap: 8 }}>
               {creating ? "Creating…" : "Register project"}
               {!creating && <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2 6h8M7 3l3 3-3 3" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>}
             </button>
@@ -3051,9 +3049,9 @@ const GHOST_PULSES = {
 };
 
 const PULSE_TYPE_STYLE = {
-  semantic: { color: C.human,   bg: "#EAF8F3", icon: "◈", label: "Meaning drift" },
-  gravity:  { color: C.critical, bg: "#FEF2F2", icon: "⬡", label: "Gravity warning" },
-  drift:    { color: C.human,    bg: "#EAF8F3", icon: "⟆", label: "Drift detected" },
+  semantic: { color: NX.pm,   bg: "#E4EBFD", icon: "◈", label: "Meaning drift" },
+  gravity:  { color: "#B42318", bg: "#FDE7E4", icon: "⬡", label: "Gravity warning" },
+  drift:    { color: NX.pm,    bg: "#E4EBFD", icon: "⟆", label: "Drift detected" },
 };
 
 // ── Ghost スライドイン通知コンポーネント ──
@@ -3080,13 +3078,12 @@ function GhostPulse({ pulse, onDismiss, onExpand }) {
   return (
     <div style={{
       position: "relative", zIndex: 300,
-      width: 300,
+      width: 340,
       background: C.bgCard,
-      border: `1px solid ${s.color}30`,
-      borderLeft: `3px solid ${s.color}`,
-      borderRadius: 10,
-      boxShadow: `0 8px 32px rgba(0,0,0,0.10), 0 1px 4px rgba(0,0,0,0.06)`,
-      padding: "10px 12px",
+      border: `1px solid ${NX.line}`,
+      borderRadius: 20,
+      boxShadow: "0 16px 40px rgba(15,47,196,0.12), 0 2px 6px rgba(13,21,48,0.06)",
+      padding: "14px 16px",
       cursor: "pointer",
       transform: exiting
         ? "translateX(0) translateY(-18px)"
@@ -3101,23 +3098,22 @@ function GhostPulse({ pulse, onDismiss, onExpand }) {
     }} onClick={() => { onExpand(pulse); dismiss(); }}>
       <div style={{ display: "flex", alignItems: "flex-start", gap: 8 }}>
         <div style={{ position: "relative", flexShrink: 0, marginTop: 2 }}>
-          <div style={{ width: 7, height: 7, borderRadius: "50%", background: s.color,
-            boxShadow: `0 0 6px ${s.color}` }} />
+          <div style={{ width: 8, height: 8, borderRadius: "50%", background: s.color }} />
           <div style={{ position: "absolute", inset: -3, borderRadius: "50%",
             border: `1px solid ${s.color}40`, animation: "ghostPing 2s ease-out infinite" }} />
         </div>
         <div style={{ flex: 1 }}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
-            <span style={{ fontSize: 9, fontWeight: 700, color: s.color, background: s.bg,
-              padding: "1px 6px", borderRadius: 3, fontFamily: "'DM Mono', monospace" }}>
-              Ghost　{s.icon}　{s.label}
+            <span style={{ fontSize: 11, fontWeight: 600, color: s.color, background: s.bg,
+              padding: "3px 10px", borderRadius: 999, fontFamily: FONT }}>
+              Ghost · {s.label}
             </span>
             <button onClick={e => { e.stopPropagation(); dismiss(); }}
-              style={{ background: "none", border: "none", color: C.textWeak, cursor: "pointer", fontSize: 14, lineHeight: 1, padding: "0 2px" }}>×</button>
+              style={{ background: "none", border: "none", color: C.textWeak, cursor: "pointer", fontSize: 18, lineHeight: 1, padding: "0 2px" }}>×</button>
           </div>
-          <div style={{ fontSize: 11, color: C.text, fontWeight: 500, lineHeight: 1.5, marginBottom: 3 }}>{pulse.text}</div>
-          <div style={{ fontSize: 10, color: C.textWeak, lineHeight: 1.4 }}>{pulse.detail}</div>
-          <div style={{ fontSize: 9, color: C.textWeak, marginTop: 5, fontFamily: "'DM Mono', monospace" }}>
+          <div style={{ fontSize: 13.5, color: NX.text, fontWeight: 600, lineHeight: 1.5, marginBottom: 4 }}>{pulse.text}</div>
+          <div style={{ fontSize: 12, color: NX.sub, lineHeight: 1.5 }}>{pulse.detail}</div>
+          <div style={{ fontSize: 11, color: NX.weak, marginTop: 8, fontFamily: FONT }}>
             Tap for details
           </div>
         </div>
@@ -3409,34 +3405,34 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
   if (!visible) return null;
   return (
     <>
-      <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(26,24,51,0.18)", zIndex:100, backdropFilter:"blur(1px)" }} />
+      <div onClick={onClose} style={{ position:"fixed", inset:0, background:"rgba(13,21,48,0.28)", zIndex:100, backdropFilter:"blur(1px)" }} />
       <div
         onDragOver={e=>{e.preventDefault();setIsDragOver(true);}}
         onDragLeave={()=>setIsDragOver(false)}
         onDrop={handleDrop}
-        style={{ position:"fixed", top:"50%", left:"50%", transform:"translate(-50%,-50%)", width:520, maxHeight:"70vh", background: isDragOver?"rgba(0,0,0,0.05)":"rgba(247,247,251,0.97)", border:`1.5px solid ${isDragOver?C.human:C.border}`, borderRadius:14, boxShadow:"0 24px 64px rgba(0,0,0,0.12)", zIndex:101, display:"flex", flexDirection:"column", overflow:"hidden", transition:"border-color 0.15s, background 0.15s" }}>
+        style={{ position:"fixed", top:"50%", left:"50%", transform:"translate(-50%,-50%)", width:600, maxHeight:"calc(70vh / var(--ui-scale, 1))", background: isDragOver?"#EEF3FF":"#FFFFFF", border:`1.5px solid ${isDragOver?C.human:NX.line}`, borderRadius:28, boxShadow:"0 28px 72px rgba(15,47,196,0.18)", zIndex:101, display:"flex", flexDirection:"column", overflow:"hidden", transition:"border-color 0.15s, background 0.15s" }}>
 
         {/* ヘッダー */}
-        <div style={{ padding:"12px 16px", borderBottom:`1px solid ${C.border}`, display:"flex", alignItems:"center", gap:10 }}>
-          <div style={{ width:6, height:6, borderRadius:"50%", background:C.human, boxShadow:`0 0 6px ${C.human}` }} />
-          <span style={{ fontSize:11, fontWeight:700, color:C.textWeak, fontFamily:"'DM Mono',monospace", letterSpacing:"0.06em" }}>SEMANTIC GHOST</span>
-          <span style={{ fontSize:10, color:C.textWeak, marginLeft:4 }}>{project.code}  in context</span>
+        <div style={{ padding:"18px 22px", borderBottom:`1px solid ${NX.line}`, display:"flex", alignItems:"center", gap:10 }}>
+          <div style={{ width:9, height:9, borderRadius:"50%", background:"#22A06B" }} />
+          <span style={{ fontSize:16, fontWeight:700, color:NX.text, fontFamily: FONT }}>Semantic Ghost</span>
+          <span style={{ fontSize:12, color:NX.weak, marginLeft:4 }}>{project.code}  in context</span>
           <div style={{ flex:1 }} />
-          <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", color:C.textWeak, fontSize:18 }}>×</button>
+          <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", color:NX.weak, fontSize:22 }}>×</button>
         </div>
 
         {/* メッセージエリア */}
         <div style={{ flex:1, overflow:"auto", padding:"14px 16px", display:"flex", flexDirection:"column", gap:12, minHeight:120 }}>
           {messages.length === 0 && (
             <div style={{ textAlign:"center", paddingTop:16 }}>
-              <div style={{ fontSize:11, color:C.textWeak, marginBottom:14 }}>Metis diagnoses the state and answers</div>
+              <div style={{ fontSize:13, color:NX.sub, marginBottom:16 }}>Metis diagnoses the state and answers</div>
               <div style={{ display:"flex", flexWrap:"wrap", gap:6, justifyContent:"center", marginBottom:14 }}>
                 {["Why is the Approval node's Gravity high?","Which dependency is the riskiest?","What causes the drift in Drift View?","Where is intervention most effective?"].map(hint => (
-                  <button key={hint} onClick={()=>setQuery(hint)} style={{ fontSize:11, color:C.human, background:"#EAF8F3", border:`1px solid ${C.weak}`, borderRadius:6, padding:"4px 10px", cursor:"pointer" }}>{hint}</button>
+                  <button key={hint} onClick={()=>setQuery(hint)} style={{ fontSize:12.5, fontWeight:500, color:NX.pm, background:"#E4EBFD", border:"1px solid #CADCF7", borderRadius:999, padding:"7px 14px", fontFamily: FONT, cursor:"pointer" }}>{hint}</button>
                 ))}
               </div>
               {/* ドロップヒント */}
-              <div style={{ fontSize:10, color:C.textWeak, borderTop:`1px dashed ${C.border}`, paddingTop:12, marginTop:4 }}>
+              <div style={{ fontSize:12, color:NX.weak, borderTop:`1px dashed ${C.border}`, paddingTop:12, marginTop:4 }}>
                 You can drop CSV, txt or Word files.
               </div>
             </div>
@@ -3445,46 +3441,46 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
           {messages.map((m, i) => {
             if(m.role==="file") return (
               <div key={i} style={{ display:"flex", justifyContent:"flex-end" }}>
-                <div style={{ padding:"6px 12px", borderRadius:"10px 10px 2px 10px", background:C.human, color:"#fff", fontSize:11 }}>{m.text}</div>
+                <div style={{ padding:"8px 14px", borderRadius:"16px 16px 4px 16px", background:C.human, color:"#fff", fontSize:12.5 }}>{m.text}</div>
               </div>
             );
             if(m.role==="action") return (
-              <div key={i} style={{ background:C.bgCard, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px", display:"flex", alignItems:"center", gap:10 }}>
-                <span style={{ fontSize:11, color:C.text, flex:1 }}>
+              <div key={i} style={{ background:C.bgCard, border:`1px solid ${C.border}`, borderRadius:16, padding:"12px 14px", display:"flex", alignItems:"center", gap:10 }}>
+                <span style={{ fontSize:13, color:NX.text, flex:1 }}>
                   {m.type==="schedule" ? `${m.rows.length} tasks will be applied to the schedule view` : `${m.rows.length} roles will be applied to Team`}
                 </span>
                 <button onClick={()=>handleApply(m.type, m.rows)}
-                  style={{ padding:"5px 14px", background:C.human, color:"#fff", border:"none", borderRadius:6, fontSize:11, fontWeight:600, cursor:"pointer" }}>
+                  style={{ padding:"8px 16px", background:C.human, color:"#fff", border:"none", borderRadius:999, fontSize:12.5, fontWeight:600, fontFamily: FONT, cursor:"pointer" }}>
                   Apply
                 </button>
                 <button onClick={()=>setPendingAction(null)}
-                  style={{ padding:"5px 10px", background:"none", color:C.textWeak, border:`1px solid ${C.border}`, borderRadius:6, fontSize:11, cursor:"pointer" }}>
+                  style={{ padding:"8px 14px", background:"#fff", color:NX.sub, border:`1px solid ${NX.line}`, borderRadius:999, fontSize:12.5, fontFamily: FONT, cursor:"pointer" }}>
                   Cancel
                 </button>
               </div>
             );
             if(m.role==="gravity_action") return (
-              <div key={i} style={{ background:C.bgCard, border:`1px solid ${C.border}`, borderRadius:8, padding:"10px 12px" }}>
-                <div style={{ fontSize:11, color:C.text, marginBottom: (m.highCount || m.savedBy) ? 4 : 8 }}>
+              <div key={i} style={{ background:C.bgCard, border:`1px solid ${C.border}`, borderRadius:16, padding:"12px 14px" }}>
+                <div style={{ fontSize:13, color:NX.text, marginBottom: (m.highCount || m.savedBy) ? 4 : 8 }}>
                   Can add  {m.nodeCount} nodes and {m.edgeCount} edge candidates to the Semantic Space
                 </div>
                 {m.highCount > 0 && (
-                  <div style={{ fontSize:9.5, color:C.critical, marginBottom:4 }}>
+                  <div style={{ fontSize:12, color:"#B42318", marginBottom:4 }}>
                     Of these, judged high importance: {m.highCount}
                   </div>
                 )}
                 {m.savedBy && (
-                  <div style={{ fontSize:9.5, color:C.textWeak, marginBottom:8 }}>
+                  <div style={{ fontSize:12, color:NX.weak, marginBottom:8 }}>
                     Saved by: {m.savedBy}
                   </div>
                 )}
                 <div style={{ display:"flex", gap:10 }}>
                   <button onClick={handleApplyGravity}
-                    style={{ padding:"5px 14px", background:C.human, color:"#fff", border:"none", borderRadius:6, fontSize:11, fontWeight:600, cursor:"pointer" }}>
+                    style={{ padding:"8px 16px", background:C.human, color:"#fff", border:"none", borderRadius:999, fontSize:12.5, fontWeight:600, fontFamily: FONT, cursor:"pointer" }}>
                     Apply to Gravity View
                   </button>
                   <button onClick={()=>setPendingGravity(null)}
-                    style={{ padding:"5px 10px", background:"none", color:C.textWeak, border:`1px solid ${C.border}`, borderRadius:6, fontSize:11, cursor:"pointer" }}>
+                    style={{ padding:"8px 14px", background:"#fff", color:NX.sub, border:`1px solid ${NX.line}`, borderRadius:999, fontSize:12.5, fontFamily: FONT, cursor:"pointer" }}>
                     Cancel
                   </button>
                 </div>
@@ -3492,7 +3488,7 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
             );
             return (
               <div key={i} style={{ display:"flex", justifyContent:m.role==="user"?"flex-end":"flex-start" }}>
-                <div style={{ maxWidth:"82%", padding:"8px 12px", borderRadius:m.role==="user"?"10px 10px 2px 10px":"10px 10px 10px 2px", background:m.role==="user"?C.human:C.bgCard, color:m.role==="user"?"#fff":C.text, fontSize:12, lineHeight:1.65, border:m.role==="user"?"none":`1px solid ${C.border}`, whiteSpace:"pre-wrap" }}>
+                <div style={{ maxWidth:"82%", padding:"10px 14px", borderRadius:m.role==="user"?"16px 16px 4px 16px":"16px 16px 16px 4px", background:m.role==="user"?C.human:C.bgCard, color:m.role==="user"?"#fff":C.text, fontSize:13.5, lineHeight:1.65, border:m.role==="user"?"none":`1px solid ${C.border}`, whiteSpace:"pre-wrap" }}>
                   {m.streaming && !m.text ? (
                     <span style={{ display:"flex", gap:4, padding:"2px 0" }}>{[0,1,2].map(d=><span key={d} style={{ width:5, height:5, borderRadius:"50%", background:C.weak, display:"inline-block", animation:`pulse 1.2s ease-in-out ${d*0.2}s infinite` }}/>)}</span>
                   ) : (
@@ -3509,14 +3505,14 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
         </div>
 
         {/* 入力エリア */}
-        <div style={{ padding:"10px 14px", borderTop:`1px solid ${C.border}`, display:"flex", flexDirection:"column", gap:6 }}>
+        <div style={{ padding:"14px 18px", borderTop:`1px solid ${NX.line}`, display:"flex", flexDirection:"column", gap:6 }}>
           {/* ドラッグオーバー時のハイライト */}
           {isDragOver && (
             <div style={{ textAlign:"center", fontSize:11, color:C.human, fontWeight:600, padding:"4px 0" }}>Drop here</div>
           )}
           <div style={{ display:"flex", gap:8, alignItems:"center" }}>
             {/* ファイル選択ボタン */}
-            <label style={{ flexShrink:0, width:32, height:32, borderRadius:7, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:C.textWeak, fontSize:14 }} title="Choose a file (CSV, txt, Word)">
+            <label style={{ flexShrink:0, width:40, height:40, borderRadius:999, border:`1px solid ${C.border}`, display:"flex", alignItems:"center", justifyContent:"center", cursor:"pointer", color:C.textWeak, fontSize:14 }} title="Choose a file (CSV, txt, Word)">
               📎
               <input type="file" accept=".csv,.txt,.docx" style={{ display:"none" }} onChange={e=>handleFile(e.target.files[0])}/>
             </label>
@@ -3524,11 +3520,11 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
               onKeyDown={e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();handleSend();} }}
               placeholder="Ask about the project… (Shift+Enter for a new line)"
               rows={1}
-              style={{ flex:1, border:`1px solid ${C.border}`, borderRadius:8, padding:"8px 12px", fontSize:12, color:C.text, background:C.bgCard, outline:"none", fontFamily:"'Noto Sans JP',sans-serif", resize:"none", lineHeight:1.5, maxHeight:120, overflowY:"auto" }}
+              style={{ flex:1, border:`1px solid ${NX.line}`, borderRadius:20, padding:"10px 16px", fontSize:13.5, color:C.text, background:C.bgCard, outline:"none", fontFamily: FONT, resize:"none", lineHeight:1.5, maxHeight:120, overflowY:"auto" }}
               onFocus={e=>e.target.style.borderColor=C.human} onBlur={e=>e.target.style.borderColor=C.border}
               onInput={e=>{ e.target.style.height="auto"; e.target.style.height=Math.min(e.target.scrollHeight,120)+"px"; }}/>
             <button onClick={handleSend} disabled={!query.trim()||loading}
-              style={{ width:34, height:34, borderRadius:8, border:"none", background:query.trim()&&!loading?C.human:C.border, cursor:query.trim()&&!loading?"pointer":"default", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
+              style={{ width:40, height:40, borderRadius:999, border:"none", background:query.trim()&&!loading?C.human:C.border, cursor:query.trim()&&!loading?"pointer":"default", display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
               <svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M1 7h12M8 2l5 5-5 5" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/></svg>
             </button>
           </div>
@@ -3549,18 +3545,18 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
 // ダーク×ヘアライン×単色アクセントの「測定機器」的な世界観にする。
 // 画像は実スクリーンショット差し替え前提のプレースホルダー(SVGモックアップ)。
 const OB = {
-  bg:      "#0A0A0A",
-  panel:   "#0F0F0F",
-  line:    "#262626",
-  lineSoft:"#1A1A1A",
-  text:    "#FFFFFF",
-  textMid: "#8C8C8C",
-  textWeak:"#5C5C5C",
-  accent:  "#0EA5E9", // Cerulean Blue。Meaningを持つ1点にのみ使う
+  bg:      "#F2F5FA",
+  panel:   "#2257F0",
+  line:    "#DCE3EE",
+  lineSoft:"rgba(255,255,255,0.28)",
+  text:    "#0D1530",
+  textMid: "#4A5570",
+  textWeak:"#7A86A0",
+  accent:  "#2257F0",
 };
 
 // 四隅のL字フレームマーカー(測定器・照準器のような枠)
-function CornerMarks({ inset = 16, size = 14, color = OB.line }) {
+function CornerMarks({ inset = 20, size = 14, color = "rgba(255,255,255,0.55)" }) {
   const s = size, st = 1;
   const corner = (top, left, rot) => (
     <div style={{ position: "absolute", top, left, width: s, height: s, transform: `rotate(${rot}deg)` }}>
@@ -3592,8 +3588,8 @@ function CornerMarks({ inset = 16, size = 14, color = OB.line }) {
 // 実際のGravityViewで使われている配色(紫系=Concept/Artifact、緑=Organization、
 // エッジは紫のグラデーション)をそのまま踏襲する。
 // パフォーマンスのため、Reactのstateではなくrefで直接SVG要素を更新する(毎フレームの再レンダーを避ける)。
-const FG_NODE_COLOR = { purple: "#534AB7", green: "#5DB99A", blue: "#185FA5" };
-const FG_EDGE_GRAY = "#3A3A3A";
+const FG_NODE_COLOR = { purple: "#C9A2F5", green: "#7AF4C1", blue: "#BFD9FF" };
+const FG_EDGE_GRAY = "#FFFFFF";
 
 function FloatingGraph() {
   const svgRef = useRef(null);
@@ -3760,21 +3756,21 @@ function OnboardingSlideshow({ onFinish, onSkipToLogin }) {
   const isLast = idx === slides.length - 1;
   const s = slides[idx];
 
-  const jpFont = "'Meiryo UI','Hiragino Kaku Gothic ProN',sans-serif";
-  const enFont = "'Avenir Next','Helvetica Neue',sans-serif";
+  const jpFont = FONT;
+  const enFont = FONT;
 
   return (
-    <div style={{ height: "100vh", width: "100vw", display: "flex", background: OB.bg, fontFamily: jpFont, overflow: "hidden" }}>
+    <div style={{ height: "100%", width: "100%", display: "flex", background: OB.bg, fontFamily: jpFont, overflow: "hidden" }}>
       {/* 左: ゆらゆら揺れるナレッジグラフ(常時アニメーション、スライド切替の影響を受けない) */}
-      <div style={{ position: "relative", flex: "0 0 58%", background: OB.panel, borderRight: `1px solid ${OB.line}` }}>
+      <div style={{ position: "relative", flex: "0 0 58%", background: `linear-gradient(160deg, ${NX.rail1}, ${NX.rail2})`, overflow: "hidden", borderRadius: "0 32px 32px 0" }}>
         <FloatingGraph />
         <div style={{ position: "absolute", top: 26, left: 32, pointerEvents: "none" }}>
           <svg width="88" height="37" viewBox="0 0 420 200" style={{ display: "block" }}>
-            <g transform="translate(80,100)" stroke={OB.text} strokeWidth="7.65" fill="none" strokeLinejoin="miter">
+            <g transform="translate(80,100)" stroke="#FFFFFF" strokeWidth="7.65" fill="none" strokeLinejoin="miter">
               <polygon points="-44.1,0 0,-44.1 44.1,0 0,44.1" />
               <polygon points="0,0 44.1,-44.1 88.2,0 44.1,44.1" />
             </g>
-            <text x="200" y="122" fontFamily="Inter,sans-serif" fontWeight="700" fontSize="72" letterSpacing="1" fill={OB.text}>Metis</text>
+            <text x="200" y="122" fontFamily="Inter,sans-serif" fontWeight="700" fontSize="72" letterSpacing="1" fill="#FFFFFF">Metis</text>
           </svg>
         </div>
         <div style={{ pointerEvents: "none" }}>
@@ -3787,10 +3783,10 @@ function OnboardingSlideshow({ onFinish, onSkipToLogin }) {
         <div style={{ height: 11 }} />
 
         <div>
-          <div style={{ fontFamily: enFont, fontSize: 30, fontWeight: 700, color: OB.text, lineHeight: 1.25, marginBottom: 20, maxWidth: 380 }}>
+          <div style={{ fontFamily: enFont, fontSize: 34, fontWeight: 700, letterSpacing: "-0.01em", color: OB.text, lineHeight: 1.25, marginBottom: 20, maxWidth: 380 }}>
             {s.title}
           </div>
-          <div style={{ fontSize: 13.5, color: OB.textMid, lineHeight: 1.9, maxWidth: 380 }}>
+          <div style={{ fontSize: 15, color: OB.textMid, lineHeight: 1.8, maxWidth: 400 }}>
             {s.body}
           </div>
         </div>
@@ -3798,33 +3794,33 @@ function OnboardingSlideshow({ onFinish, onSkipToLogin }) {
         <div>
           <div style={{ display: "flex", gap: 6, marginBottom: 24 }}>
             {slides.map((_, i) => (
-              <div key={i} style={{ width: i === idx ? 20 : 6, height: 2, background: i === idx ? OB.accent : OB.line, transition: "width 0.2s" }} />
+              <div key={i} style={{ width: i === idx ? 24 : 8, height: 8, borderRadius: 999, background: i === idx ? OB.accent : OB.line, transition: "width 0.2s" }} />
             ))}
           </div>
 
           <div style={{ display: "flex", gap: 10, marginBottom: 18 }}>
             {idx > 0 && (
               <button onClick={() => setIdx(idx - 1)}
-                style={{ fontFamily: enFont, fontSize: 12, padding: "10px 20px", border: `1px solid ${OB.line}`, background: "none", color: OB.textMid, cursor: "pointer" }}>
+                style={{ fontFamily: enFont, fontSize: 14, fontWeight: 600, padding: "12px 24px", borderRadius: 999, border: `1px solid ${OB.line}`, background: "#fff", color: OB.textMid, cursor: "pointer" }}>
                 Back
               </button>
             )}
             {!isLast && (
               <button onClick={() => setIdx(idx + 1)}
-                style={{ fontFamily: enFont, fontSize: 12, fontWeight: 600, padding: "10px 24px", border: `1px solid ${OB.text}`, background: "none", color: OB.text, cursor: "pointer", flex: 1 }}>
+                style={{ fontFamily: enFont, fontSize: 14, fontWeight: 600, padding: "12px 24px", borderRadius: 999, border: "none", background: OB.accent, color: "#fff", cursor: "pointer", flex: 1 }}>
                 Next
               </button>
             )}
             {isLast && (
               <button onClick={onFinish}
-                style={{ fontFamily: enFont, fontSize: 12.5, fontWeight: 700, padding: "12px 24px", border: "none", background: OB.accent, color: "#fff", cursor: "pointer", flex: 1 }}>
+                style={{ fontFamily: enFont, fontSize: 14, fontWeight: 700, padding: "13px 24px", borderRadius: 999, border: "none", background: OB.accent, color: "#fff", cursor: "pointer", flex: 1 }}>
                 → Register as a tester
               </button>
             )}
           </div>
 
           <button onClick={onSkipToLogin}
-            style={{ fontFamily: enFont, fontSize: 11, color: OB.textWeak, background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: 0 }}>
+            style={{ fontFamily: enFont, fontSize: 13, color: OB.textWeak, background: "none", border: "none", cursor: "pointer", textDecoration: "underline", padding: 0 }}>
             Already have an account?
           </button>
         </div>
@@ -3861,42 +3857,42 @@ function LoginScreen({ initialMode = "signin", onBack }) {
   };
 
   return (
-    <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: C.bg, fontFamily: "'Noto Sans JP', sans-serif" }}>
-      <div style={{ width: 380, background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 12, padding: "32px 28px" }}>
-        <div style={{ fontSize: 20, fontWeight: 700, color: C.text, marginBottom: 4 }}>Metis</div>
-        <div style={{ fontSize: 12, color: C.textWeak, marginBottom: 24 }}>{mode === "signin" ? "Log in" : "Sign up"}</div>
+    <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: C.bg, fontFamily: FONT }}>
+      <div style={{ width: 420, background: C.bgCard, border: `1px solid ${C.border}`, borderRadius: 28, padding: "40px 36px", boxShadow: "0 18px 48px rgba(15,47,196,0.08)" }}>
+        <div style={{ fontSize: 26, fontWeight: 700, letterSpacing: "-0.01em", color: C.text, marginBottom: 4 }}>Metis</div>
+        <div style={{ fontSize: 14, color: C.textWeak, marginBottom: 28 }}>{mode === "signin" ? "Log in" : "Sign up"}</div>
 
         <form onSubmit={handleSubmit}>
           <div style={{ marginBottom: 14 }}>
-            <label style={{ fontSize: 11, fontWeight: 600, color: C.textMid, display: "block", marginBottom: 5 }}>Email</label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: C.textMid, display: "block", marginBottom: 6 }}>Email</label>
             <input type="email" required value={email} onChange={e => setEmail(e.target.value)}
-              style={{ width: "100%", padding: "9px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 6, outline: "none" }} />
+              style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", fontSize: 14, fontFamily: FONT, color: C.text, background: "#F5F8FC", border: `1px solid ${C.border}`, borderRadius: 12, outline: "none" }} />
           </div>
           <div style={{ marginBottom: 18 }}>
-            <label style={{ fontSize: 11, fontWeight: 600, color: C.textMid, display: "block", marginBottom: 5 }}>Password</label>
+            <label style={{ fontSize: 12, fontWeight: 600, color: C.textMid, display: "block", marginBottom: 6 }}>Password</label>
             <input type="password" required minLength={6} value={password} onChange={e => setPassword(e.target.value)}
-              style={{ width: "100%", padding: "9px 10px", fontSize: 13, border: `1px solid ${C.border}`, borderRadius: 6, outline: "none" }} />
+              style={{ width: "100%", boxSizing: "border-box", padding: "12px 14px", fontSize: 14, fontFamily: FONT, color: C.text, background: "#F5F8FC", border: `1px solid ${C.border}`, borderRadius: 12, outline: "none" }} />
           </div>
 
-          {error && <div style={{ fontSize: 11.5, color: C.critical, background: "#FEF2F2", border: `1px solid ${C.critical}33`, borderRadius: 6, padding: "8px 10px", marginBottom: 14 }}>{error}</div>}
-          {info && <div style={{ fontSize: 11.5, color: C.human, background: "#EAF8F3", border: `1px solid ${C.human}33`, borderRadius: 6, padding: "8px 10px", marginBottom: 14 }}>{info}</div>}
+          {error && <div style={{ fontSize: 12.5, color: "#B42318", background: "#FDE7E4", border: "1px solid #F6CBC5", borderRadius: 12, padding: "10px 12px", marginBottom: 14 }}>{error}</div>}
+          {info && <div style={{ fontSize: 12.5, color: "#1B43D6", background: "#E4EBFD", border: "1px solid #CADCF7", borderRadius: 12, padding: "10px 12px", marginBottom: 14 }}>{info}</div>}
 
           <button type="submit" disabled={loading}
-            style={{ width: "100%", padding: "10px 0", fontSize: 13, fontWeight: 700, color: "#fff", background: loading ? C.textWeak : C.human, border: "none", borderRadius: 7, cursor: loading ? "default" : "pointer" }}>
+            style={{ width: "100%", padding: "13px 0", fontSize: 14, fontWeight: 700, color: "#fff", background: loading ? C.textWeak : C.human, border: "none", borderRadius: 999, cursor: loading ? "default" : "pointer" }}>
             {loading ? "Processing…" : mode === "signin" ? "Log in" : "Sign up"}
           </button>
         </form>
 
         <div style={{ marginTop: 18, textAlign: "center" }}>
           <button onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(null); setInfo(null); }}
-            style={{ fontSize: 11.5, color: C.textMid, background: "none", border: "none", cursor: "pointer", textDecoration: "underline" }}>
+            style={{ fontSize: 13, color: C.textMid, background: "none", border: "none", cursor: "pointer", textDecoration: "underline", fontFamily: FONT }}>
             {mode === "signin" ? "Don't have an account?" : "Already have an account?"}
           </button>
         </div>
         {onBack && (
           <div style={{ marginTop: 10, textAlign: "center" }}>
             <button onClick={onBack}
-              style={{ fontSize: 11, color: C.textWeak, background: "none", border: "none", cursor: "pointer" }}>
+              style={{ fontSize: 12.5, color: C.textWeak, background: "none", border: "none", cursor: "pointer", fontFamily: FONT }}>
               ← Back to “What is Metis?”
             </button>
           </div>
@@ -4813,7 +4809,7 @@ export default function App() {
   // 認証状態の出し分け。ここまでに全hooksの呼び出しがDoneしているため、
   // ここで早期returnしてもHooksの呼び出し順は崩れない(GravityViewで踏んだ不具合と同じ轍を踏まない)。
   if (authLoading) {
-    return <div style={{ height: "100vh", display: "flex", alignItems: "center", justifyContent: "center", color: C.textWeak, fontFamily: "'Noto Sans JP', sans-serif", fontSize: 13 }}>Loading…</div>;
+    return <div style={{ height: "100%", display: "flex", alignItems: "center", justifyContent: "center", color: C.textWeak, fontFamily: FONT, fontSize: 13 }}>Loading…</div>;
   }
   if (!session) {
     if (!onboardingSeen) {
@@ -4874,9 +4870,9 @@ export default function App() {
   const acctInitial = ((session.user.email || "A")[0] || "A").toUpperCase();
 
   return (
-    <div style={{ height: "100vh", display: "flex", background: NX.bg, fontFamily: "'Inter','Noto Sans JP', sans-serif", color: NX.text }}>
+    <div style={{ height: "100%", display: "flex", background: NX.bg, fontFamily: FONT, color: NX.text }}>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=DM+Mono:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+JP:wght@400;500;600;700&display=swap');
         * { box-sizing: border-box; margin: 0; padding: 0; }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: transparent; }
@@ -4944,7 +4940,7 @@ export default function App() {
             {pickerOpen && (
               <>
                 <div onClick={() => setPickerOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
-                <div style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, width: 340, maxHeight: "72vh", display: "flex", flexDirection: "column", overflow: "hidden", zIndex: 41, ...card, boxShadow: "0 12px 32px rgba(13,21,48,0.18)" }}>
+                <div style={{ position: "absolute", top: "calc(100% + 8px)", left: 0, width: 340, maxHeight: "calc(72vh / var(--ui-scale, 1))", display: "flex", flexDirection: "column", overflow: "hidden", zIndex: 41, ...card, boxShadow: "0 12px 32px rgba(13,21,48,0.18)" }}>
                   <div style={{ padding: "12px 16px 8px", display: "flex", alignItems: "center", justifyContent: "space-between", flexShrink: 0 }}>
                     <span style={{ fontSize: 12, color: NX.weak, fontWeight: 600, letterSpacing: "0.06em" }}>{showArchived ? "ARCHIVED" : "PROJECTS"} · {sortedProjects.length}</span>
                     {!showArchived && (
@@ -4985,6 +4981,10 @@ export default function App() {
               </>
             )}
           </div>
+          <button type="button" onClick={() => setCreateOpen(true)} aria-label="New project"
+            style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "9px 16px", borderRadius: 999, border: `1px solid ${NX.accent}`, background: "#fff", color: NX.accent, fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+            <span style={{ fontSize: 17, lineHeight: 1 }}>+</span> New project
+          </button>
           {(activeNavTab === "Team" || activeNavTab === "Glossary" || activeNavTab === "Timeline") && (
             <h1 style={{ margin: 0, fontSize: 22, fontWeight: 700, letterSpacing: "-0.01em" }}>{activeNavTab}</h1>
           )}
@@ -5186,7 +5186,7 @@ export default function App() {
             {/* Static / Dynamic */}
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 14 }}>
               <AxisBlock axis="S" scores={p.static} items={[{ key: "schedule", label: "Schedule" }, { key: "tasks", label: "Task mgmt" }, { key: "risk", label: "Risks & issues" }]} />
-              <AxisBlock axis="D" scores={p.dynamic} items={[{ key: "stakeholder", label: "Stakeholders" }, { key: "team", label: "Team health" }, { key: "decision", label: "Decisions" }]} />
+              <AxisBlock axis="D" scores={p.dynamic} items={[{ key: "stakeholder", label: "Team structure" }, { key: "team", label: "Team health" }, { key: "decision", label: "Decisions" }]} />
             </div>
 
             {/* Schedule */}
@@ -5199,7 +5199,7 @@ export default function App() {
       <CreateProjectModal visible={createOpen} onClose={() => setCreateOpen(false)} onCreated={handleCreated} nextCode={nextCode} />
 
       {/* Ghost スライドイン通知スタック */}
-      <div style={{ position: "fixed", right: 16, bottom: 24, zIndex: 299, display: "flex", flexDirection: "column-reverse", gap: 10, pointerEvents: "none", maxHeight: "calc(100vh - 100px)", overflow: "visible" }}>
+      <div style={{ position: "fixed", right: 16, bottom: 24, zIndex: 299, display: "flex", flexDirection: "column-reverse", gap: 10, pointerEvents: "none", maxHeight: "calc(100vh / var(--ui-scale, 1) - 100px)", overflow: "visible" }}>
         {ghostPulses.map((pulse, i) => (
           <div key={pulse.id} style={{ pointerEvents: "auto", transform: `translateY(${i * -4}px)` }}>
             <GhostPulse
