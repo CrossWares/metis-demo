@@ -7,7 +7,24 @@
     <style>
       * { margin: 0; padding: 0; box-sizing: border-box; }
       body { font-family: sans-serif; }
+      /* UI scale: the whole app is drawn at --ui-scale (default 0.8) so it is not oversized on laptop screens.
+         #root is enlarged by 1/scale so it still fills the window. Override with ?scale=0.8 (saved) or ?scale=reset. */
+      html, body { height: 100%; overflow: hidden; }
+      #root { zoom: var(--ui-scale, 1); width: calc(100vw / var(--ui-scale, 1)); height: calc(100vh / var(--ui-scale, 1)); }
     </style>
+    <script>
+      (function () {
+        var s = 0.8;
+        try {
+          var q = new URLSearchParams(location.search).get("scale");
+          if (q === "reset") localStorage.removeItem("metis_ui_scale");
+          else if (q && +q >= 0.6 && +q <= 1.3) localStorage.setItem("metis_ui_scale", String(+q));
+          var v = parseFloat(localStorage.getItem("metis_ui_scale"));
+          if (v >= 0.6 && v <= 1.3) s = v;
+        } catch (e) {}
+        document.documentElement.style.setProperty("--ui-scale", String(s));
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
