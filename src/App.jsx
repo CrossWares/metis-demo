@@ -2877,8 +2877,10 @@ function CreateProjectModal({ visible, onClose, onCreated, nextCode }) {
   const handleFile = async (file) => {
     setFileStatus("loading");
     try {
-      const text = await file.text();
-      const snippet = text.slice(0, 4000);
+      if (/\.doc$/i.test(file.name)) { setFileStatus("error"); return; } // old Word format is not supported
+      const text = /\.docx$/i.test(file.name) ? await extractDocxText(file) : await file.text();
+      if (!text || !text.trim()) { setFileStatus("error"); return; }
+      const snippet = text.slice(0, 6000);
       const res = await fetch("/api/claude", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: "claude-sonnet-4-20250514", max_tokens: 1000,
@@ -2982,10 +2984,10 @@ function CreateProjectModal({ visible, onClose, onCreated, nextCode }) {
             <div style={{ fontSize: 14, fontWeight: 600, color: fileStatus === "done" ? "#0B6B53" : NX.text }}>
               {fileStatus === "loading" ? "AI is analyzing the file…" : fileStatus === "done" ? "Loaded — form filled in automatically" : "Drop a WBS, requirements doc or assumptions sheet here"}
             </div>
-            <div style={{ fontSize: 12, color: NX.weak, marginTop: 2 }}>{fileStatus === null && "Supports CSV, TXT and Markdown"}</div>
+            <div style={{ fontSize: 12, color: NX.weak, marginTop: 2 }}>{fileStatus === "error" ? <span style={{ color: "#B42318" }}>Couldn't read that file. Use Word (.docx), CSV, TXT or Markdown — the old .doc format isn't supported.</span> : fileStatus === null && "Supports Word (.docx), CSV, TXT and Markdown"}</div>
           </div>
           <label style={{ fontSize: 13, fontWeight: 600, color: NX.pm, background: "#E4EBFD", border: "1px solid #CADCF7", borderRadius: 999, padding: "8px 16px", cursor: "pointer", flexShrink: 0 }}>
-            Choose a file<input type="file" accept=".csv,.txt,.md" onChange={e => { if (e.target.files[0]) handleFile(e.target.files[0]); }} style={{ display: "none" }} />
+            Choose a file<input type="file" accept=".docx,.csv,.txt,.md" onChange={e => { if (e.target.files[0]) handleFile(e.target.files[0]); e.target.value = ""; }} style={{ display: "none" }} />
           </label>
         </div>
         {/* Form */}
@@ -4159,10 +4161,23 @@ const schRelations = (items) => {
 };
 
 // ── Schedule screen ──
+// planned dates after dragging a bar by d days (move = both ends, start/end = one edge, never crossing)
+function schDragDates(it, mode, d) {
+  const ps = schParse(it.plannedStart), pe = schParse(it.plannedEnd) || ps;
+  if (!ps) return {};
+  if (it.kind === "milestone" || mode === "move") return { plannedStart: schKey(schAdd(ps, d)), plannedEnd: schKey(schAdd(pe, d)) };
+  if (mode === "start") { const ns = schAdd(ps, d); return { plannedStart: schKey(ns > pe ? pe : ns) }; }
+  const ne = schAdd(pe, d); return { plannedEnd: schKey(ne < ps ? ps : ne) };
+}
 function ScheduleView({ project, onChange }) {
   const today = useMemo(() => schToday(project), [project.id, project.due, project.daysLeft, project.isSample]);
   const src = useMemo(() => schItemsOf(project), [project.schedule, project.tasks]);
-  const items = src.items;
+  const [drag, setDrag] = useState(null);          // { id, mode:"move"|"start"|"end", d } while a bar is being dragged
+  const dragInfo = useRef(null), justDragged = useRef(false), lastRange = useRef(null);
+  const items = useMemo(() => {
+    if (!drag || !drag.d) return src.items;
+    return src.items.map(i => i.id === drag.id ? { ...i, ...schDragDates(i, drag.mode, drag.d) } : i);
+  }, [src.items, drag]);
   const [selId, setSelId] = useState(null);
   const [zoom, setZoom] = useState("fit");
   const [cw, setCw] = useState(900);
@@ -4178,28 +4193,32 @@ function ScheduleView({ project, onChange }) {
   const ROW_H = 52, PH_H = 38, HEAD_H = 56, LIST_W = 300;
 
   // time range
-  const range = useMemo(() => {
+  const rangeLive = useMemo(() => {
     const ds = [today];
     items.forEach(it => { [it.plannedStart, it.plannedEnd, it.baselineStart, it.baselineEnd, it.actualStart, it.actualEnd, it.target].forEach(s => { const d = schParse(s); if (d) ds.push(d); });
       const r = view[it.id]; if (r) { ds.push(r.start, schAdd(r.end, r.band)); } });
     const min = new Date(Math.min(...ds.map(d => d.getTime()))), max = new Date(Math.max(...ds.map(d => d.getTime())));
     return { start: new Date(min.getFullYear(), 0, 1), end: new Date(max.getFullYear() + 1, 0, 1) };
   }, [items, view, today]);
+  const range = drag && lastRange.current ? lastRange.current : rangeLive; // keep the axis fixed while dragging
+  if (!drag) lastRange.current = rangeLive;
   const totalDays = schDiff(range.end, range.start);
   const DAY_PX = zoom === "fit" ? Math.min(14, Math.max(1.6, (cw - 18) / totalDays)) : { week: 14, month: 6, quarter: 2.6 }[zoom];
   const chartW = totalDays * DAY_PX;
   const X = (d) => schDiff(d, range.start) * DAY_PX;
 
   // rows (phases in order of first appearance)
-  const phases = useMemo(() => { const o = []; items.forEach(i => { if (!o.includes(i.phase || "Other")) o.push(i.phase || "Other"); }); return o; }, [items]);
+  const phases = useMemo(() => { const o = [...(project.schedule?.lanes || [])]; items.forEach(i => { if (!o.includes(i.phase || "Other")) o.push(i.phase || "Other"); }); return o; }, [items, project.schedule?.lanes]);
+  const ordRef = useRef({}); // row order inside a phase follows start dates, but stays fixed while a bar is dragged
+  if (!drag) { const m = {}; items.forEach(i => { m[i.id] = view[i.id]?.start?.getTime?.() || 0; }); ordRef.current = m; }
   const rows = useMemo(() => {
     const out = []; let y = 0;
     phases.forEach((ph, pi) => {
       out.push({ t: "phase", ph, pi, y, h: PH_H }); y += PH_H;
-      items.filter(i => (i.phase || "Other") === ph).sort((a, b) => (view[a.id]?.start || 0) - (view[b.id]?.start || 0)).forEach(it => { out.push({ t: "item", it, pi, y, h: ROW_H }); y += ROW_H; });
+      items.filter(i => (i.phase || "Other") === ph).sort((a, b) => (ordRef.current[a.id] ?? 0) - (ordRef.current[b.id] ?? 0)).forEach(it => { out.push({ t: "item", it, pi, y, h: ROW_H }); y += ROW_H; });
     });
     return { list: out, H: y };
-  }, [items, phases, view]);
+  }, [items, phases, view, drag]);
   const rowOf = {}; rows.list.forEach(r => { if (r.t === "item") rowOf[r.it.id] = r; });
 
   // track the width of the timeline pane (Fit zoom rescales to it, including when the detail panel opens)
@@ -4238,8 +4257,57 @@ function ScheduleView({ project, onChange }) {
   const avgConf = openItems.length ? openItems.reduce((a, x) => a + x.r.eff, 0) / openItems.length : 1;
 
   // edits (materialise derived items on first edit)
-  const commit = (next) => onChange({ items: next, baselineSetAt: project.schedule?.baselineSetAt || null });
-  const patch = (id, ch) => commit(items.map(i => i.id === id ? { ...i, ...ch } : i));
+  const commit = (next, lanesArg) => onChange({ items: next, lanes: lanesArg || phases, baselineSetAt: project.schedule?.baselineSetAt || null });
+  // swim lanes: add a new one at the bottom, remove an empty one
+  const [addingLane, setAddingLane] = useState(false), [laneName, setLaneName] = useState("");
+  const ADD_H = 56, totalH = rows.H + ADD_H;
+  const addLane = () => {
+    const nm = laneName.trim().slice(0, 28);
+    if (!nm || phases.some(p => p.toLowerCase() === nm.toLowerCase())) { setAddingLane(false); setLaneName(""); return; }
+    commit(src.items, [...phases, nm]); setAddingLane(false); setLaneName("");
+  };
+  const removeLane = (ph) => { if (src.items.some(i => (i.phase || "Other") === ph)) return; commit(src.items, phases.filter(p => p !== ph)); };
+  // drag & drop of bars: move the whole bar, or pull its left / right edge
+  const EDGE = 8;
+  const hitMode = (e, barL, barW, isMs) => {
+    const el = e.currentTarget, rect = el.getBoundingClientRect(), s = el.offsetWidth ? rect.width / el.offsetWidth : 1;
+    const lx = (e.clientX - rect.left) / (s || 1);
+    if (isMs) return "move";
+    if (barW >= EDGE * 3) { if (lx >= barL - 2 && lx <= barL + EDGE) return "start"; if (lx >= barL + barW - EDGE && lx <= barL + barW + 2) return "end"; }
+    return "move";
+  };
+  const dragStart = (e, it, mode, locked, row) => {
+    if (e.button !== 0 || locked) return;
+    const el = e.currentTarget, rect = el.getBoundingClientRect(), s = el.offsetWidth ? rect.width / el.offsetWidth : 1;
+    const bands = rows.list.filter(r => r.t === "phase").map((r, i, arr) => ({ ph: r.ph, y0: r.y, y1: i + 1 < arr.length ? arr[i + 1].y : rows.H }));
+    dragInfo.current = { id: it.id, mode, x0: e.clientX, y0: e.clientY, s: s || 1, moved: false, d: 0, ph: null, ph0: it.phase || "Other", yBase: row.y + row.h / 2, bands, el, pid: e.pointerId };
+    try { el.setPointerCapture(e.pointerId); } catch {}
+  };
+  const dragMove = (e) => {
+    const di = dragInfo.current; if (!di) return;
+    const dxs = e.clientX - di.x0, dys = e.clientY - di.y0;
+    if (!di.moved && Math.hypot(dxs, dys) < 4) return;
+    di.moved = true;
+    const d = Math.round(dxs / di.s / DAY_PX);
+    let ph = null, dy = 0;
+    if (di.mode === "move") {
+      dy = dys / di.s;
+      const yy = di.yBase + dy, band = di.bands.find(bd => yy >= bd.y0 && yy < bd.y1) || (yy < 0 ? di.bands[0] : di.bands[di.bands.length - 1]);
+      ph = band && band.ph !== di.ph0 ? band.ph : null;
+    }
+    if (d !== di.d || ph !== di.ph || !drag || Math.abs((drag.dy || 0) - dy) >= 1) { di.d = d; di.ph = ph; setDrag({ id: di.id, mode: di.mode, d, dy, ph }); }
+  };
+  const dragEnd = (e, cancel) => {
+    const di = dragInfo.current; if (!di) return;
+    dragInfo.current = null;
+    try { di.el.releasePointerCapture(di.pid); } catch {}
+    if (di.moved) {
+      justDragged.current = true; setTimeout(() => { justDragged.current = false; }, 0);
+      if (!cancel && (di.d || di.ph)) { commit(src.items.map(i => i.id === di.id ? { ...i, ...schDragDates(i, di.mode, di.d), ...(di.ph ? { phase: di.ph } : {}) } : i)); setSelId(di.id); }
+    }
+    setDrag(null);
+  };
+
   const setBaseline = () => { commit(items.map(i => ({ ...i, baselineStart: i.plannedStart, baselineEnd: i.plannedEnd }))); setConfirmBase(false); };
   const addItem = () => {
     const id = `s${Date.now().toString(36)}`; const ph = sel?.phase || phases[phases.length - 1] || "Plan";
@@ -4328,12 +4396,18 @@ function ScheduleView({ project, onChange }) {
             <div style={{ flex: `0 0 ${LIST_W}px`, display: "flex", flexDirection: "column", borderRight: `1px solid ${NX.line}`, background: "#fff", zIndex: 2 }}>
               <div style={{ flex: `0 0 ${HEAD_H}px`, display: "flex", alignItems: "flex-end", padding: "0 16px 10px", fontSize: 11, fontWeight: 600, color: NX.weak, letterSpacing: "0.06em", borderBottom: `1px solid ${NX.line}` }}>ITEM · OWNER</div>
               <div ref={listRef} style={{ flex: 1, overflow: "hidden", position: "relative" }}>
-                <div style={{ position: "relative", height: rows.H }}>
+                <div style={{ position: "relative", height: totalH }}>
                   {rows.list.map((r, i) => r.t === "phase" ? (
                     <div key={`p${i}`} style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "#F5F8FC", borderBottom: `1px solid ${NX.line}` }}>
                       <span style={{ width: 10, height: 10, borderRadius: "50%", background: schPhaseColor(r.ph, r.pi) }} />
                       <span style={{ fontSize: 13.5, fontWeight: 700 }}>{r.ph}</span>
                       <span style={{ fontSize: 12, color: NX.weak }}>{items.filter(x => (x.phase || "Other") === r.ph).length}</span>
+                      {!items.some(x => (x.phase || "Other") === r.ph) && (
+                        <>
+                          <span style={{ fontSize: 11.5, color: NX.weak, marginLeft: 4 }}>Drag items here</span>
+                          <button type="button" aria-label={`Remove lane ${r.ph}`} title="Remove empty lane" onClick={() => removeLane(r.ph)} style={{ marginLeft: "auto", border: "none", background: "transparent", color: NX.weak, fontSize: 16, lineHeight: 1, cursor: "pointer", padding: "2px 4px" }}>×</button>
+                        </>
+                      )}
                     </div>
                   ) : (() => {
                     const x = view[r.it.id], ch = stateChip(r.it, x), on = selId === r.it.id, dim = chain && !chain.has(r.it.id);
@@ -4354,13 +4428,24 @@ function ScheduleView({ project, onChange }) {
                       </button>
                     );
                   })())}
+                  <div style={{ position: "absolute", left: 0, right: 0, top: rows.H, height: ADD_H, display: "flex", alignItems: "center", padding: "0 16px" }}>
+                    {addingLane ? (
+                      <form onSubmit={(e) => { e.preventDefault(); addLane(); }} style={{ display: "flex", gap: 6, width: "100%" }}>
+                        <input autoFocus value={laneName} onChange={(e) => setLaneName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setAddingLane(false); setLaneName(""); } }} placeholder="Lane name" maxLength={28}
+                          style={{ flex: 1, minWidth: 0, padding: "8px 12px", border: `1px solid ${NX.accent}`, borderRadius: 999, fontSize: 13, fontFamily: FONT, color: NX.text, outline: "none", background: "#fff" }} />
+                        <button type="submit" style={{ padding: "8px 14px", borderRadius: 999, border: "none", background: NX.accent, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>Add</button>
+                      </form>
+                    ) : (
+                      <button type="button" onClick={() => setAddingLane(true)} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "8px 16px", borderRadius: 999, border: `1.5px dashed ${NX.ring}`, background: "transparent", color: NX.sub, fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>+ Add lane</button>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>
 
             {/* timeline */}
             <div ref={scrollRef} onScroll={onScroll} style={{ flex: 1, minWidth: 0, overflow: "auto", position: "relative", background: "#fff" }}>
-              <div style={{ position: "relative", width: chartW, height: HEAD_H + rows.H }}>
+              <div style={{ position: "relative", width: chartW, height: HEAD_H + totalH }}>
                 {/* header */}
                 <div style={{ position: "sticky", top: 0, zIndex: 4, height: HEAD_H, width: chartW, background: "#fff", borderBottom: `1px solid ${NX.line}` }}>
                   {months.map((m, i) => (
@@ -4372,7 +4457,7 @@ function ScheduleView({ project, onChange }) {
                   <div style={{ position: "absolute", left: todayX - 16, top: 28, width: 32, height: 24, borderRadius: 999, background: NX.accent, color: "#fff", fontSize: 11.5, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 5 }}>{today.getDate()}</div>
                 </div>
                 {/* body */}
-                <div style={{ position: "absolute", left: 0, top: HEAD_H, width: chartW, height: rows.H }}>
+                <div style={{ position: "absolute", left: 0, top: HEAD_H, width: chartW, height: totalH }}>
                   {months.map((m, i) => <div key={i} style={{ position: "absolute", left: X(m), top: 0, bottom: 0, width: 1, background: "#EDF1F6" }} />)}
                   {weeks.length > 0 && zoom === "week" && weeks.map((w, i) => <div key={i} style={{ position: "absolute", left: X(w), top: 0, bottom: 0, width: 1, background: "#F5F7FB" }} />)}
                   {rows.list.map((r, i) => <div key={i} style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, background: r.t === "phase" ? "#F5F8FC" : "transparent", borderBottom: `1px solid ${NX.line}` }} />)}
@@ -4394,6 +4479,12 @@ function ScheduleView({ project, onChange }) {
                     }))}
                   </svg>
 
+                  {/* drop lane highlight while dragging a bar into another swim lane */}
+                  {drag && drag.ph && (() => {
+                    const bands = rows.list.filter(r => r.t === "phase"), bi = bands.findIndex(r => r.ph === drag.ph); if (bi < 0) return null;
+                    const y0 = bands[bi].y, y1 = bi + 1 < bands.length ? bands[bi + 1].y : rows.H, col = schPhaseColor(drag.ph, bands[bi].pi);
+                    return <div style={{ position: "absolute", left: 0, top: y0, width: chartW, height: y1 - y0, background: `${col}22`, border: `1.5px dashed ${col}`, boxSizing: "border-box", pointerEvents: "none", zIndex: 2 }} />;
+                  })()}
                   {/* bars */}
                   {rows.list.map((r, i) => {
                     if (r.t !== "item") return null;
@@ -4413,7 +4504,7 @@ function ScheduleView({ project, onChange }) {
                     const fits = textWidth(it.name, 12) + 16 < bw;
                     const tailCol = (x.vsTarget !== null && x.vsTarget > 0) || late ? CAT_NEW.Issue : col;
                     return (
-                      <div key={it.id} style={{ position: "absolute", left: 0, top: 0, width: chartW, height: 0, opacity: dim ? 0.3 : 1, zIndex: on ? 4 : 3 }}>
+                      <div key={it.id} style={{ position: "absolute", left: 0, top: 0, width: chartW, height: 0, opacity: dim ? 0.3 : 1, zIndex: drag && drag.id === it.id ? 12 : on ? 4 : 3, transform: drag && drag.id === it.id && drag.dy ? `translateY(${drag.dy}px)` : undefined, transition: "none" }}>
                         {/* baseline */}
                         {bs && be && <div title={`Baseline ${schFmt(bs)} – ${schFmt(be)}`} style={{ position: "absolute", left: X(bs), top: r.y + 41, width: Math.max(4, (schDiff(be, bs) + 1) * DAY_PX), height: 4, borderRadius: 2, background: "#B8C3D8" }} />}
                         {/* current plan ghost when forecast moved */}
@@ -4439,8 +4530,25 @@ function ScheduleView({ project, onChange }) {
                         )}
                         {/* target */}
                         {tg && <div title={`Target ${schFmt(tg, true)}`} style={{ position: "absolute", left: X(tg) + DAY_PX / 2 - 6, top: r.y + 38, width: 12, height: 12, transform: "rotate(45deg)", background: x.vsTarget > 0 ? "#B42318" : NX.text, border: "2px solid #fff", boxSizing: "border-box" }} />}
-                        {/* hit area */}
-                        <button type="button" aria-label={it.name} onClick={() => setSelId(on ? null : it.id)} style={{ position: "absolute", left: Math.min(bx, px || bx) - 4, top: r.y + 2, width: Math.max(bw, 24) + 8, height: r.h - 6, background: "transparent", border: "none", cursor: "pointer" }} />
+                        {/* drag preview label */}
+                        {drag && drag.id === it.id && (drag.d !== 0 || drag.ph) && (
+                          <div style={{ position: "absolute", left: Math.max(0, bx), top: barY - 24, zIndex: 20, padding: "3px 10px", borderRadius: 999, background: NX.text, color: "#fff", fontSize: 11.5, fontWeight: 600, whiteSpace: "nowrap", pointerEvents: "none" }}>
+                            {schFmt(x.start)}{isMs ? "" : ` – ${schFmt(x.end)}`} · {schSigned(drag.d)}{drag.ph ? ` · → ${drag.ph}` : ""}
+                          </div>
+                        )}
+                        {/* hit area: click = select, drag = move, drag an edge = resize */}
+                        {(() => {
+                          const hitL = Math.min(bx, px || bx) - 4, locked = x.state === "done", hw = Math.max(bw, 24) + 8;
+                          const isDragging = drag && drag.id === it.id;
+                          return (
+                            <button type="button" aria-label={it.name} title={locked ? undefined : "Drag to reschedule or move to another lane · drag an edge to resize"}
+                              onClick={() => { if (justDragged.current) return; setSelId(on ? null : it.id); }}
+                              onPointerDown={(e) => dragStart(e, it, hitMode(e, bx - hitL, bw, isMs), locked, r)}
+                              onPointerMove={(e) => { if (dragInfo.current) dragMove(e); else if (!locked) e.currentTarget.style.cursor = hitMode(e, bx - hitL, bw, isMs) === "move" ? "grab" : "ew-resize"; }}
+                              onPointerUp={(e) => dragEnd(e, false)} onPointerCancel={(e) => dragEnd(e, true)}
+                              style={{ position: "absolute", left: hitL, top: r.y + 2, width: hw, height: r.h - 6, background: "transparent", border: "none", padding: 0, touchAction: "none", userSelect: "none", cursor: locked ? "pointer" : isDragging ? (drag.mode === "move" ? "grabbing" : "ew-resize") : "grab" }} />
+                          );
+                        })()}
                       </div>
                     );
                   })}
