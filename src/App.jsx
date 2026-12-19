@@ -4401,7 +4401,7 @@ function ScheduleView({ project, onChange }) {
               <div ref={listRef} style={{ flex: 1, overflow: "hidden", position: "relative" }}>
                 <div style={{ position: "relative", height: totalH }}>
                   {rows.list.map((r, i) => r.t === "phase" ? (
-                    <div key={`p${i}`} style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "#F5F8FC", borderBottom: `1px solid ${NX.line}` }}>
+                    <div key={`p${i}`} style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "#EDF1F8", borderBottom: `1px solid ${NX.line}` }}>
                       <span style={{ width: 10, height: 10, borderRadius: "50%", background: schPhaseColor(r.ph, r.pi) }} />
                       <span style={{ fontSize: 13.5, fontWeight: 700 }}>{r.ph}</span>
                       <span style={{ fontSize: 12, color: NX.weak }}>{items.filter(x => (x.phase || "Other") === r.ph).length}</span>
@@ -4416,9 +4416,9 @@ function ScheduleView({ project, onChange }) {
                     const x = view[r.it.id], ch = stateChip(r.it, x), on = selId === r.it.id, dim = chain && !chain.has(r.it.id);
                     return (
                       <button key={r.it.id} type="button" onClick={() => setSelId(on ? null : r.it.id)}
-                        style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 10, padding: "0 16px", textAlign: "left", background: on ? "#EEF3FF" : "#fff", border: "none", borderBottom: `1px solid ${NX.line}`, borderLeft: `3px solid ${on ? NX.accent : "transparent"}`, cursor: "pointer", fontFamily: "inherit", opacity: dim ? 0.4 : 1 }}>
+                        style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 10, padding: "0 16px 0 32px", textAlign: "left", background: on ? "#EEF3FF" : "#fff", border: "none", borderBottom: `1px solid ${NX.line}`, cursor: "pointer", fontFamily: "inherit", opacity: dim ? 0.4 : 1 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <div style={{ fontSize: 13.5, fontWeight: 600, color: NX.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.it.name}</div>
+                          <div style={{ fontSize: 13.5, fontWeight: 500, color: NX.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.it.name}</div>
                           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
                             <span style={{ padding: "1px 8px", borderRadius: 999, background: ch.bg, color: ch.fg, fontSize: 11, fontWeight: 600 }}>{ch.t}</span>
                             <span style={{ fontSize: 11.5, color: NX.weak, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.it.owner}</span>
