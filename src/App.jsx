@@ -140,7 +140,7 @@ function mergeExtractedGravity(existingGravity, extracted) {
 // これはSemantic Spaceへの入力経路の一つとして、今後ここに他の入力手段(Word取込等)も
 // 同じ判定→構造化の型でAddしていくことを想定している。
 function buildChatMemoryPrompt(existingIds, projectContext) {
-  return `You are part of Metis's AI assistant "Ghost". You decide whether the user's chat message is an instruction that should be saved as project memory. Return JSON only (no preface, explanation or Markdown symbols).
+  return `You are part of Metis's AI assistant "Metis AI". You decide whether the user's chat message is an instruction that should be saved as project memory. Return JSON only (no preface, explanation or Markdown symbols).
 
 ■ intent is one of these 3:
   "remember" = an explicit save instruction such as "remember this", "note this down", "keep this in mind",
@@ -228,24 +228,24 @@ const INITIAL_PROJECTS = [
   {
     id: 1, name: "Core System Renewal Phase 2", code: "PRJ-001", isSample: true, archived: false,
     score: 42, staticScore: 35, dynamicScore: 49, status: "critical",
-    owner: "Makoto Tanaka", due: "2025-08-31", daysLeft: 113, progress: 38, team: 14,
+    owner: "Makoto Tanaka", due: "2027-08-31", daysLeft: 113, progress: 38, team: 14,
     trend: [68, 65, 61, 58, 54, 50, 46, 42],
     schedule: { items: [
-      { id:"s1", name:"Requirements", kind:"task", phase:"Plan", owner:"Makoto Tanaka", plannedStart:"2025-02-01", plannedEnd:"2025-03-31", baselineStart:"2025-02-01", baselineEnd:"2025-03-15", actualStart:"2025-02-01", actualEnd:"2025-04-07", target:"", progress:100, confidence:1, deps:[] },
-      { id:"s2", name:"Basic Design", kind:"task", phase:"Design", owner:"Makoto Tanaka", plannedStart:"2025-04-01", plannedEnd:"2025-05-02", baselineStart:"2025-03-15", baselineEnd:"2025-04-20", actualStart:"2025-04-08", actualEnd:"2025-05-02", target:"", progress:100, confidence:1, deps:["s1"] },
-      { id:"s3", name:"CR-041 assessment", kind:"task", phase:"Design", owner:"IT Director", plannedStart:"2025-05-11", plannedEnd:"2025-05-14", baselineStart:"2025-05-11", baselineEnd:"2025-05-14", actualStart:"", actualEnd:"", target:"2025-05-14", progress:0, confidence:0.4, deps:["s2"] },
-      { id:"s4", name:"Build: core modules", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2025-05-05", plannedEnd:"2025-06-20", baselineStart:"2025-05-01", baselineEnd:"2025-06-15", actualStart:"2025-05-05", actualEnd:"", target:"", progress:10, confidence:0.55, deps:["s2"] },
-      { id:"s5", name:"Build: integration", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2025-06-21", plannedEnd:"2025-07-31", baselineStart:"2025-06-16", baselineEnd:"2025-07-15", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.45, deps:["s4","s3"] },
-      { id:"s6", name:"Data migration rehearsal", kind:"task", phase:"Build", owner:"Data team", plannedStart:"2025-07-01", plannedEnd:"2025-07-31", baselineStart:"2025-06-20", baselineEnd:"2025-07-20", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.5, deps:["s4"] },
-      { id:"s7", name:"UAT", kind:"task", phase:"Test", owner:"Makoto Tanaka", plannedStart:"2025-08-01", plannedEnd:"2025-08-25", baselineStart:"2025-07-16", baselineEnd:"2025-08-10", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.4, deps:["s5","s6"] },
-      { id:"s8", name:"Release", kind:"milestone", phase:"Release", owner:"Makoto Tanaka", plannedStart:"2025-08-31", plannedEnd:"2025-08-31", baselineStart:"2025-08-31", baselineEnd:"2025-08-31", actualStart:"", actualEnd:"", target:"2025-08-31", progress:0, confidence:0.35, deps:["s7"] },
+      { id:"s1", name:"Requirements", kind:"task", phase:"Plan", owner:"Makoto Tanaka", plannedStart:"2027-02-01", plannedEnd:"2027-03-31", baselineStart:"2027-02-01", baselineEnd:"2027-03-15", actualStart:"2027-02-01", actualEnd:"2027-04-07", target:"", progress:100, confidence:1, deps:[] },
+      { id:"s2", name:"Basic Design", kind:"task", phase:"Design", owner:"Makoto Tanaka", plannedStart:"2027-04-01", plannedEnd:"2027-05-02", baselineStart:"2027-03-15", baselineEnd:"2027-04-20", actualStart:"2027-04-08", actualEnd:"2027-05-02", target:"", progress:100, confidence:1, deps:["s1"] },
+      { id:"s3", name:"CR-041 assessment", kind:"task", phase:"Design", owner:"IT Director", plannedStart:"2027-05-11", plannedEnd:"2027-05-14", baselineStart:"2027-05-11", baselineEnd:"2027-05-14", actualStart:"", actualEnd:"", target:"2027-05-14", progress:0, confidence:0.4, deps:["s2"] },
+      { id:"s4", name:"Build: core modules", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2027-05-05", plannedEnd:"2027-06-20", baselineStart:"2027-05-01", baselineEnd:"2027-06-15", actualStart:"2027-05-05", actualEnd:"", target:"", progress:10, confidence:0.55, deps:["s2"] },
+      { id:"s5", name:"Build: integration", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2027-06-21", plannedEnd:"2027-07-31", baselineStart:"2027-06-16", baselineEnd:"2027-07-15", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.45, deps:["s4","s3"] },
+      { id:"s6", name:"Data migration rehearsal", kind:"task", phase:"Build", owner:"Data team", plannedStart:"2027-07-01", plannedEnd:"2027-07-31", baselineStart:"2027-06-20", baselineEnd:"2027-07-20", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.5, deps:["s4"] },
+      { id:"s7", name:"UAT", kind:"task", phase:"Test", owner:"Makoto Tanaka", plannedStart:"2027-08-01", plannedEnd:"2027-08-25", baselineStart:"2027-07-16", baselineEnd:"2027-08-10", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.4, deps:["s5","s6"] },
+      { id:"s8", name:"Release", kind:"milestone", phase:"Release", owner:"Makoto Tanaka", plannedStart:"2027-08-31", plannedEnd:"2027-08-31", baselineStart:"2027-08-31", baselineEnd:"2027-08-31", actualStart:"", actualEnd:"", target:"2027-08-31", progress:0, confidence:0.35, deps:["s7"] },
     ] },
     tasks: [
-      { id:"t1", name:"Requirements", assignee:"Makoto Tanaka",   start:"2025-02-01", end:"2025-03-31", progress:100, status:"done" },
-      { id:"t2", name:"Basic Design", assignee:"Makoto Tanaka",   start:"2025-03-15", end:"2025-04-30", progress:100, status:"done" },
-      { id:"t3", name:"Build",     assignee:"Vendor A", start:"2025-05-01", end:"2025-07-31", progress:42,  status:"delay" },
-      { id:"t4", name:"Test",   assignee:"Makoto Tanaka",   start:"2025-07-15", end:"2025-08-20", progress:0,   status:"pending" },
-      { id:"t5", name:"Release", assignee:"Makoto Tanaka",   start:"2025-08-31", end:"2025-08-31", progress:0,   status:"pending" },
+      { id:"t1", name:"Requirements", assignee:"Makoto Tanaka",   start:"2027-02-01", end:"2027-03-31", progress:100, status:"done" },
+      { id:"t2", name:"Basic Design", assignee:"Makoto Tanaka",   start:"2027-03-15", end:"2027-04-30", progress:100, status:"done" },
+      { id:"t3", name:"Build",     assignee:"Vendor A", start:"2027-05-01", end:"2027-07-31", progress:42,  status:"delay" },
+      { id:"t4", name:"Test",   assignee:"Makoto Tanaka",   start:"2027-07-15", end:"2027-08-20", progress:0,   status:"pending" },
+      { id:"t5", name:"Release", assignee:"Makoto Tanaka",   start:"2027-08-31", end:"2027-08-31", progress:0,   status:"pending" },
     ],
     static:  { schedule: 35, tasks: 40, risk: 28 },
     dynamic: { stakeholder: 55, team: 50, decision: 42 },
@@ -316,14 +316,14 @@ const INITIAL_PROJECTS = [
   {
     id: 2, name: "Customer Data Platform", code: "PRJ-002", isSample: true, archived: false,
     score: 71, staticScore: 72, dynamicScore: 70, status: "warn",
-    owner: "Mai Sato", due: "2025-11-30", daysLeft: 204, progress: 52, team: 8,
+    owner: "Mai Sato", due: "2027-11-30", daysLeft: 204, progress: 52, team: 8,
     trend: [68, 70, 69, 72, 71, 73, 71, 71],
     tasks: [
-      { id:"t1", name:"Requirements", assignee:"Mai Sato", start:"2025-03-01", end:"2025-04-30", progress:100, status:"done" },
-      { id:"t2", name:"Basic Design", assignee:"Mai Sato", start:"2025-04-15", end:"2025-05-31", progress:100, status:"done" },
-      { id:"t3", name:"Build",     assignee:"Vendor C", start:"2025-06-01", end:"2025-09-30", progress:25,  status:"active" },
-      { id:"t4", name:"Test",   assignee:"Mai Sato", start:"2025-09-01", end:"2025-10-31", progress:0,   status:"pending" },
-      { id:"t5", name:"Release", assignee:"Mai Sato", start:"2025-11-30", end:"2025-11-30", progress:0,   status:"pending" },
+      { id:"t1", name:"Requirements", assignee:"Mai Sato", start:"2027-03-01", end:"2027-04-30", progress:100, status:"done" },
+      { id:"t2", name:"Basic Design", assignee:"Mai Sato", start:"2027-04-15", end:"2027-05-31", progress:100, status:"done" },
+      { id:"t3", name:"Build",     assignee:"Vendor C", start:"2027-06-01", end:"2027-09-30", progress:25,  status:"active" },
+      { id:"t4", name:"Test",   assignee:"Mai Sato", start:"2027-09-01", end:"2027-10-31", progress:0,   status:"pending" },
+      { id:"t5", name:"Release", assignee:"Mai Sato", start:"2027-11-30", end:"2027-11-30", progress:0,   status:"pending" },
     ],
     static:  { schedule: 72, tasks: 75, risk: 65 },
     dynamic: { stakeholder: 80, team: 68, decision: 62 },
@@ -387,14 +387,14 @@ const INITIAL_PROJECTS = [
   {
     id: 3, name: "AI Assistant Rollout", code: "PRJ-003", isSample: true, archived: false,
     score: 88, staticScore: 90, dynamicScore: 86, status: "healthy",
-    owner: "Takashi Kimura", due: "2025-07-15", daysLeft: 66, progress: 78, team: 5,
+    owner: "Takashi Kimura", due: "2027-07-15", daysLeft: 66, progress: 78, team: 5,
     trend: [78, 80, 82, 83, 85, 86, 88, 88],
     tasks: [
-      { id:"t1", name:"Requirements", assignee:"Takashi Kimura", start:"2025-01-15", end:"2025-02-28", progress:100, status:"done" },
-      { id:"t2", name:"Basic Design", assignee:"Takashi Kimura", start:"2025-03-01", end:"2025-03-31", progress:100, status:"done" },
-      { id:"t3", name:"Build",     assignee:"Takashi Kimura", start:"2025-04-01", end:"2025-06-15", progress:97,  status:"active" },
-      { id:"t4", name:"Test",   assignee:"HR Director",  start:"2025-06-15", end:"2025-07-05", progress:20,  status:"active" },
-      { id:"t5", name:"Release", assignee:"Takashi Kimura", start:"2025-07-15", end:"2025-07-15", progress:0,   status:"pending" },
+      { id:"t1", name:"Requirements", assignee:"Takashi Kimura", start:"2027-01-15", end:"2027-02-28", progress:100, status:"done" },
+      { id:"t2", name:"Basic Design", assignee:"Takashi Kimura", start:"2027-03-01", end:"2027-03-31", progress:100, status:"done" },
+      { id:"t3", name:"Build",     assignee:"Takashi Kimura", start:"2027-04-01", end:"2027-06-15", progress:97,  status:"active" },
+      { id:"t4", name:"Test",   assignee:"HR Director",  start:"2027-06-15", end:"2027-07-05", progress:20,  status:"active" },
+      { id:"t5", name:"Release", assignee:"Takashi Kimura", start:"2027-07-15", end:"2027-07-15", progress:0,   status:"pending" },
     ],
     static:  { schedule: 90, tasks: 92, risk: 88 },
     dynamic: { stakeholder: 92, team: 86, decision: 80 },
@@ -460,8 +460,8 @@ const STATUS = {
   healthy:  { label: "Healthy",   color: C.thing,    bg: "#E4EBFD", border: "#BFE5D2" },
 };
 const AXIS = {
-  S: { label: "Static",  color: "#2257F0", bg: "#E5EFFD" },
-  D: { label: "Dynamic", color: "#0F9C98", bg: "#E0F4F4" },
+  S: { label: "Static",  color: "#40A1FF", bg: "#E3F1FF" },
+  D: { label: "Dynamic", color: "#7AF4C1", bg: "#E3FBF1" },
 };
 
 function Sparkline({ data, color, w = 80, h = 28 }) {
@@ -2824,7 +2824,7 @@ function ProjectListRow({ project, selected, onClick, onArchive, onRestore }) {
 // ── Project作成モーダル ──
 const STATIC_FIELDS = [
   { key: "name",       label: "Project name",  placeholder: "e.g. Core System Renewal Phase 3", required: true },
-  { key: "due",        label: "Due date",          placeholder: "e.g. 2026-12-31",              required: true },
+  { key: "due",        label: "Due date",          placeholder: "e.g. 2027-12-31",              required: true },
   { key: "scope",      label: "Scope & purpose",    placeholder: "e.g. Full renewal of the inventory system", required: true },
   { key: "assumption", label: "Assumptions",           placeholder: "e.g. Budget ¥50M, external vendors allowed" },
   { key: "success",    label: "Success criteria",           placeholder: "e.g. 99.9% uptime, migration within 3 months" },
@@ -3106,7 +3106,7 @@ function GhostPulse({ pulse, onDismiss, onExpand }) {
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 3 }}>
             <span style={{ fontSize: 11, fontWeight: 600, color: s.color, background: s.bg,
               padding: "3px 10px", borderRadius: 999, fontFamily: FONT }}>
-              Ghost · {s.label}
+              Metis AI · {s.label}
             </span>
             <button onClick={e => { e.stopPropagation(); dismiss(); }}
               style={{ background: "none", border: "none", color: C.textWeak, cursor: "pointer", fontSize: 18, lineHeight: 1, padding: "0 2px" }}>×</button>
@@ -3415,7 +3415,7 @@ First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join
         {/* ヘッダー */}
         <div style={{ padding:"18px 22px", borderBottom:`1px solid ${NX.line}`, display:"flex", alignItems:"center", gap:10 }}>
           <div style={{ width:9, height:9, borderRadius:"50%", background:"#22A06B" }} />
-          <span style={{ fontSize:16, fontWeight:700, color:NX.text, fontFamily: FONT }}>Semantic Ghost</span>
+          <span style={{ fontSize:16, fontWeight:700, color:NX.text, fontFamily: FONT }}>Metis AI</span>
           <span style={{ fontSize:12, color:NX.weak, marginLeft:4 }}>{project.code}  in context</span>
           <div style={{ flex:1 }} />
           <button onClick={onClose} style={{ background:"none", border:"none", cursor:"pointer", color:NX.weak, fontSize:22 }}>×</button>
@@ -4183,7 +4183,7 @@ function ScheduleView({ project, onChange }) {
     items.forEach(it => { [it.plannedStart, it.plannedEnd, it.baselineStart, it.baselineEnd, it.actualStart, it.actualEnd, it.target].forEach(s => { const d = schParse(s); if (d) ds.push(d); });
       const r = view[it.id]; if (r) { ds.push(r.start, schAdd(r.end, r.band)); } });
     const min = new Date(Math.min(...ds.map(d => d.getTime()))), max = new Date(Math.max(...ds.map(d => d.getTime())));
-    return { start: new Date(min.getFullYear(), min.getMonth(), 1), end: new Date(max.getFullYear(), max.getMonth() + 2, 1) };
+    return { start: new Date(min.getFullYear(), 0, 1), end: new Date(max.getFullYear() + 1, 0, 1) };
   }, [items, view, today]);
   const totalDays = schDiff(range.end, range.start);
   const DAY_PX = zoom === "fit" ? Math.min(14, Math.max(1.6, (cw - 18) / totalDays)) : { week: 14, month: 6, quarter: 2.6 }[zoom];
@@ -4259,7 +4259,7 @@ function ScheduleView({ project, onChange }) {
       <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", padding: 40 }}>
         <div style={{ maxWidth: 460, textAlign: "center" }}>
           <div style={{ fontSize: 20, fontWeight: 700, marginBottom: 8 }}>No timeline yet</div>
-          <p style={{ fontSize: 14.5, lineHeight: 1.7, color: NX.sub, marginBottom: 18 }}>Drop a plan (CSV, Word or text) on Top and Ghost will extract dates and dependencies, or start by adding the first item.</p>
+          <p style={{ fontSize: 14.5, lineHeight: 1.7, color: NX.sub, marginBottom: 18 }}>Drop a plan (CSV, Word or text) on Top and Metis AI will extract dates and dependencies, or start by adding the first item.</p>
           <button type="button" onClick={addItem} style={{ padding: "10px 20px", borderRadius: 999, border: "none", background: NX.accent, color: "#fff", fontSize: 14, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>+ Add item</button>
         </div>
       </div>
@@ -4610,6 +4610,7 @@ export default function App() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [activeNavTab, setActiveNavTab] = useState("Top");
+  const [axisOpen, setAxisOpen] = useState(null); // "S" | "D" | null — Top の Static/Dynamic カードで開閉
   const [alertOpen, setAlertOpen] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null); // Task詳細パネル用
   const [taskEditBuf, setTaskEditBuf] = useState(null);
@@ -4840,13 +4841,13 @@ export default function App() {
     healthy:  { bg: "#E1F4EC", bd: "#CBE9DC", ic: "#BDE8D6", fg: "#0B6B53" },
     warn:     { bg: "#FFF1D6", bd: "#F5DDA6", ic: "#FFE0A1", fg: "#8A5300" },
     critical: { bg: "#FDE7E4", bd: "#F6CBC5", ic: "#F8C5BE", fg: "#9C1F14" },
-    blue:     { bg: "#E5EFFD", bd: "#CADCF7", ic: "#C4DBFA", fg: "#1B4796" },
-    teal:     { bg: "#E0F4F4", bd: "#C2E7E6", ic: "#BCE6E4", fg: "#0B5E5B" },
+    blue:     { bg: "#E3F1FF", bd: "#BFDDFB", ic: "#BCDDFD", fg: "#1B4796" },
+    teal:     { bg: "#E3FBF1", bd: "#BFF0DC", ic: "#B6F9DD", fg: "#0B6B53" },
   };
   const kpis = [
     { title: "Structure health score", value: to10(p.score), suffix: `/ 10${dScore !== null ? ` · ${dScore >= 0 ? "+" : ""}${dScore.toFixed(1)} vs prev.` : ""}`, pal: KPAL[p.status] || KPAL.healthy, icon: <path d="M3 12h4l2-5 4 10 2-5h6" /> },
-    { title: "Static axis", value: to10(avgStatic), suffix: "/ 10 · schedule, tasks, risk", pal: KPAL.blue, icon: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12h8" /></> },
-    { title: "Dynamic axis", value: to10(avgDynamic), suffix: "/ 10 · people, team, decisions", pal: KPAL.teal, icon: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></> },
+    { axis: "S", title: "Static axis", value: to10(avgStatic), suffix: "/ 10 · schedule, tasks, risk", pal: KPAL.blue, icon: <><rect x="4" y="4" width="16" height="16" rx="3" /><path d="M8 12h8" /></> },
+    { axis: "D", title: "Dynamic axis", value: to10(avgDynamic), suffix: "/ 10 · people, team, decisions", pal: KPAL.teal, icon: <><circle cx="12" cy="12" r="8" /><path d="M12 8v4l3 2" /></> },
     { title: "Critical alerts", value: String(critCount), suffix: critCount ? "need attention" : "all clear", pal: critCount ? KPAL.critical : KPAL.healthy, icon: <><path d="M12 3l9 16H3z" /><path d="M12 10v4M12 17h.01" /></> },
   ];
   const card = { background: NX.card, border: `1px solid ${NX.line}`, borderRadius: 24, boxSizing: "border-box" };
@@ -4861,7 +4862,7 @@ export default function App() {
     const ok = arr.filter(f => /\.(csv|txt|docx)$/i.test(f.name));
     const ng = arr.length - ok.length;
     if (!ok.length) { setDropNote("Unsupported file type. Word (.docx), CSV and TXT only for now."); return; }
-    setDropNote(`${ok[0].name} sent to Ghost for extraction.` + (ok.length > 1 ? " Ghost reads one file at a time — drop the others after applying." : "") + (ng ? ` ${ng} unsupported file${ng > 1 ? "s" : ""} skipped (Word .docx / CSV / TXT only for now).` : ""));
+    setDropNote(`${ok[0].name} sent to Metis AI for extraction.` + (ok.length > 1 ? " Metis AI reads one file at a time — drop the others after applying." : "") + (ng ? ` ${ng} unsupported file${ng > 1 ? "s" : ""} skipped (Word .docx / CSV / TXT only for now).` : ""));
     setGhostIncoming({ files: ok, n: Date.now() });
     setGhostOpen(true);
   };
@@ -4907,7 +4908,7 @@ export default function App() {
           );
         })}
         <div style={{ marginTop: "auto", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-          <button type="button" aria-label="Ask Ghost" title="Ask Ghost (⌘K)" onClick={() => setGhostOpen(true)}
+          <button type="button" aria-label="Ask Metis AI" title="Ask Metis AI (⌘K)" onClick={() => setGhostOpen(true)}
             style={{ width: 48, height: 48, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.45)", borderRadius: 16, color: "#fff", cursor: "pointer" }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 16v4M17 18h4" /></svg>
           </button>
@@ -4992,7 +4993,7 @@ export default function App() {
           <div style={{ position: "relative" }}>
             <button type="button" onClick={() => { setGhostOpen(true); if (!ghostHintDismissed) { setGhostHintDismissed(true); try { localStorage.setItem("metis_ghost_hint_dismissed", "1"); } catch {} } }} style={pill}>
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={NX.accent} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>
-              Ghost
+              Metis AI
               <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: "50%", background: "#22A06B" }} />
               <span style={{ fontSize: 11, color: NX.weak, fontWeight: 500 }}>⌘K</span>
             </button>
@@ -5000,7 +5001,7 @@ export default function App() {
               <div style={{ position: "absolute", top: "calc(100% + 10px)", right: 0, width: 250, background: NX.accent, color: "#fff", borderRadius: 14, padding: "10px 12px", fontSize: 12, lineHeight: 1.6, boxShadow: "0 8px 24px rgba(0,0,0,0.18)", zIndex: 50 }}>
                 <div style={{ position: "absolute", top: -5, right: 28, width: 10, height: 10, background: NX.accent, transform: "rotate(45deg)" }} />
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
-                  <span>This is your AI assistant. Ask anything about the project, or say “remember this” to save information.</span>
+                  <span>This is Metis AI. Ask anything about the project, or say “remember this” to save information.</span>
                   <span onClick={(e) => { e.stopPropagation(); setGhostHintDismissed(true); try { localStorage.setItem("metis_ghost_hint_dismissed", "1"); } catch {} }}
                     style={{ cursor: "pointer", fontSize: 14, lineHeight: 1, flexShrink: 0, opacity: 0.85 }}>×</span>
                 </div>
@@ -5059,8 +5060,13 @@ export default function App() {
 
             {/* KPI */}
             <section aria-label="Key metrics" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 10 }}>
-              {kpis.map((k, i) => (
-                <div key={i} style={{ display: "flex", alignItems: "center", gap: 16, padding: "18px 20px", borderRadius: 22, background: `linear-gradient(90deg, ${k.pal.bg}, #ffffff 80%)`, border: `1px solid ${k.pal.bd}` }}>
+              {kpis.map((k, i) => {
+                const clickable = !!k.axis, open = axisOpen === k.axis;
+                return (
+                <div key={i} role={clickable ? "button" : undefined} tabIndex={clickable ? 0 : undefined} aria-pressed={clickable ? open : undefined} aria-label={clickable ? `${k.title} details` : undefined}
+                  onClick={clickable ? () => setAxisOpen(open ? null : k.axis) : undefined}
+                  onKeyDown={clickable ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); setAxisOpen(open ? null : k.axis); } } : undefined}
+                  style={{ display: "flex", alignItems: "center", gap: 16, padding: "18px 20px", borderRadius: 22, background: `linear-gradient(90deg, ${k.pal.bg}, #ffffff 80%)`, border: open ? `1.5px solid ${AXIS[k.axis].color}` : `1px solid ${k.pal.bd}`, cursor: clickable ? "pointer" : "default", position: "relative", boxShadow: open ? "0 6px 18px rgba(13,21,48,0.08)" : "none" }}>
                   <div style={{ width: 48, height: 48, borderRadius: 15, background: k.pal.ic, color: k.pal.fg, display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
                     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{k.icon}</svg>
                   </div>
@@ -5068,9 +5074,14 @@ export default function App() {
                     <div style={{ fontSize: 13.5, color: "#3F4A66", fontWeight: 500 }}>{k.title}</div>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 6, flexWrap: "wrap" }}><span style={{ fontSize: 34, lineHeight: 1.15, fontWeight: 700 }}>{k.value}</span><span style={{ fontSize: 13, color: NX.sub }}>{k.suffix}</span></div>
                   </div>
+                  {clickable && <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke={NX.weak} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ marginLeft: "auto", flex: "none", transform: open ? "rotate(180deg)" : "none", transition: "transform 0.18s" }}><path d="M6 9l6 6 6-6" /></svg>}
                 </div>
-              ))}
+                );
+              })}
             </section>
+
+            {axisOpen === "S" && <AxisBlock axis="S" scores={p.static} items={[{ key: "schedule", label: "Schedule" }, { key: "tasks", label: "Task mgmt" }, { key: "risk", label: "Risks & issues" }]} />}
+            {axisOpen === "D" && <AxisBlock axis="D" scores={p.dynamic} items={[{ key: "stakeholder", label: "Team structure" }, { key: "team", label: "Team health" }, { key: "decision", label: "Decisions" }]} />}
 
             {/* Gravity preview + right column */}
             <section style={{ display: "flex", flexWrap: "wrap", gap: 14, alignItems: "stretch" }}>
@@ -5182,12 +5193,6 @@ export default function App() {
                 <NextActionsCard project={p} gNodes={gNodes} cache={nextActCache} setCache={setNextActCache} />
               </div>
             </section>
-
-            {/* Static / Dynamic */}
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(380px, 1fr))", gap: 14 }}>
-              <AxisBlock axis="S" scores={p.static} items={[{ key: "schedule", label: "Schedule" }, { key: "tasks", label: "Task mgmt" }, { key: "risk", label: "Risks & issues" }]} />
-              <AxisBlock axis="D" scores={p.dynamic} items={[{ key: "stakeholder", label: "Team structure" }, { key: "team", label: "Team health" }, { key: "decision", label: "Decisions" }]} />
-            </div>
 
             {/* Schedule */}
             <GanttView project={p} onTaskSelect={(task) => { setSelectedTask(task); setTaskEditBuf({ ...task }); }} selectedTaskId={selectedTask?.id} />
