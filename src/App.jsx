@@ -234,10 +234,10 @@ const INITIAL_PROJECTS = [
       { id:"s1", name:"Requirements", kind:"task", phase:"Plan", owner:"Makoto Tanaka", plannedStart:"2027-02-01", plannedEnd:"2027-03-31", baselineStart:"2027-02-01", baselineEnd:"2027-03-15", actualStart:"2027-02-01", actualEnd:"2027-04-07", target:"", progress:100, confidence:1, deps:[] },
       { id:"s2", name:"Basic Design", kind:"task", phase:"Design", owner:"Makoto Tanaka", plannedStart:"2027-04-01", plannedEnd:"2027-05-02", baselineStart:"2027-03-15", baselineEnd:"2027-04-20", actualStart:"2027-04-08", actualEnd:"2027-05-02", target:"", progress:100, confidence:1, deps:["s1"] },
       { id:"s3", name:"CR-041 assessment", kind:"task", phase:"Design", owner:"IT Director", plannedStart:"2027-05-11", plannedEnd:"2027-05-14", baselineStart:"2027-05-11", baselineEnd:"2027-05-14", actualStart:"", actualEnd:"", target:"2027-05-14", progress:0, confidence:0.4, deps:["s2"] },
-      { id:"s4", name:"Build: core modules", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2027-05-05", plannedEnd:"2027-06-20", baselineStart:"2027-05-01", baselineEnd:"2027-06-15", actualStart:"2027-05-05", actualEnd:"", target:"", progress:10, confidence:0.55, deps:["s2"] },
-      { id:"s5", name:"Build: integration", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2027-06-21", plannedEnd:"2027-07-31", baselineStart:"2027-06-16", baselineEnd:"2027-07-15", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.45, deps:["s4","s3"] },
-      { id:"s6", name:"Data migration rehearsal", kind:"task", phase:"Build", owner:"Data team", plannedStart:"2027-07-01", plannedEnd:"2027-07-31", baselineStart:"2027-06-20", baselineEnd:"2027-07-20", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.5, deps:["s4"] },
-      { id:"s7", name:"UAT", kind:"task", phase:"Test", owner:"Makoto Tanaka", plannedStart:"2027-08-01", plannedEnd:"2027-08-25", baselineStart:"2027-07-16", baselineEnd:"2027-08-10", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.4, deps:["s5","s6"] },
+      { id:"s4", name:"Build: core modules", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2027-05-05", plannedEnd:"2027-06-20", baselineStart:"2027-05-01", baselineEnd:"2027-06-15", actualStart:"2027-05-05", actualEnd:"", target:"", progress:10, confidence:0.55, deps:["s2"], buffer:{mode:"days",value:14} },
+      { id:"s5", name:"Build: integration", kind:"task", phase:"Build", owner:"Vendor A", plannedStart:"2027-06-21", plannedEnd:"2027-07-31", baselineStart:"2027-06-16", baselineEnd:"2027-07-15", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.45, deps:["s4","s3"], buffer:{mode:"pct",value:10} },
+      { id:"s6", name:"Data migration rehearsal", kind:"task", phase:"Build", owner:"Data team", plannedStart:"2027-07-01", plannedEnd:"2027-07-31", baselineStart:"2027-06-20", baselineEnd:"2027-07-20", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.5, deps:["s4"], buffer:{mode:"days",value:7} },
+      { id:"s7", name:"UAT", kind:"task", phase:"Test", owner:"Makoto Tanaka", plannedStart:"2027-08-01", plannedEnd:"2027-08-25", baselineStart:"2027-07-16", baselineEnd:"2027-08-10", actualStart:"", actualEnd:"", target:"", progress:0, confidence:0.4, deps:["s5","s6"], buffer:{mode:"days",value:10} },
       { id:"s8", name:"Release", kind:"milestone", phase:"Release", owner:"Makoto Tanaka", plannedStart:"2027-08-31", plannedEnd:"2027-08-31", baselineStart:"2027-08-31", baselineEnd:"2027-08-31", actualStart:"", actualEnd:"", target:"2027-08-31", progress:0, confidence:0.35, deps:["s7"] },
     ] },
     tasks: [
@@ -4141,8 +4141,11 @@ function schCompute(items, today, delays = {}) {
     }
     const own = state === "done" ? 1 : (typeof it.confidence === "number" ? it.confidence : 0.7);
     const eff = Math.min(own, ...preds.map(d => f[d].eff), 1);
-    const band = state === "done" ? 0 : Math.round((1 - eff) * Math.max(dur, 14) * 0.6);
     const be = schParse(it.baselineEnd) || pe, tg = schParse(it.target);
+    // buffer: an explicit reserve after the forecast (fixed days, or a % of the baseline duration); never derived from the bar length or confidence
+    const bs0 = schParse(it.baselineStart) || ps, baseDur = Math.max(1, schDiff(be, bs0) + 1);
+    const bf = it.buffer && Number(it.buffer.value) > 0 ? it.buffer : null;
+    const band = state === "done" || it.kind === "milestone" || !bf ? 0 : Math.max(0, Math.round(bf.mode === "pct" ? baseDur * Number(bf.value) / 100 : Number(bf.value)));
     f[it.id] = {
       start: fs, end: fe, dur: Math.max(1, schDiff(fe, fs) + 1), state, own, eff, band, plannedDur: dur,
       vsPlan: schDiff(fe, pe), vsBase: schDiff(fe, be), vsTarget: tg ? schDiff(fe, tg) : null,
@@ -4151,7 +4154,7 @@ function schCompute(items, today, delays = {}) {
   });
   return f;
 }
-const schAtRisk = (it, r) => r.state !== "done" && ((r.vsTarget !== null && r.vsTarget > 0) || r.vsBase > 7 || r.eff < 0.5);
+const schAtRisk = (it, r) => r.state !== "done" && ((r.vsTarget !== null && r.vsTarget > 0) || (r.vsBase - r.band) > 7 || r.eff < 0.5);
 const schConfColor = (c) => c >= 0.7 ? "#0B6B53" : c >= 0.4 ? "#8A5300" : "#B42318";
 const schRelations = (items) => {
   const succ = {}; items.forEach(i => (i.deps || []).forEach(d => { (succ[d] = succ[d] || []).push(i.id); }));
@@ -4316,10 +4319,10 @@ function ScheduleView({ project, onChange }) {
   };
 
   const stateChip = (it, r) => {
-    if (r.state === "done") return { t: "Done", bg: "#E1F4EC", fg: "#0B6B53" };
-    if (schAtRisk(it, r)) return { t: r.vsTarget > 0 ? "Past target" : "At risk", bg: "#FDE7E4", fg: "#B42318" };
-    if (r.state === "active") return { t: "In progress", bg: "#E4EBFD", fg: NX.pm };
-    return { t: "Planned", bg: "#EEF1F6", fg: NX.sub };
+    if (r.state === "done") return { t: "Done", bg: "#EEF1F6", fg: NX.weak };
+    if (schAtRisk(it, r)) return { t: r.vsTarget > 0 ? "Past target" : "At risk", bg: "#F6EDEB", fg: "#9A3B2E" };
+    if (r.state === "active") return { t: "In progress", bg: "#EEF1F6", fg: NX.sub };
+    return { t: "Planned", bg: "#EEF1F6", fg: NX.weak };
   };
 
   if (!items.length) {
@@ -4352,10 +4355,10 @@ function ScheduleView({ project, onChange }) {
       {/* toolbar */}
       <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", gap: 12, padding: "14px 20px", borderBottom: `1px solid ${NX.line}`, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "stretch", marginLeft: -20 }}>
-          {kpi("Forecast finish", schFmt(finish, true), vsTarget === null ? "no target set" : vsTarget > 0 ? `${vsTarget}d after target` : vsTarget < 0 ? `${-vsTarget}d before target` : "on target", vsTarget > 0 ? "#B42318" : "#0B6B53")}
-          {kpi("Vs baseline", vsBaseline === null ? "—" : schSigned(vsBaseline), baseFinish ? `baseline ${schFmt(baseFinish)}` : "", vsBaseline > 0 ? "#B42318" : NX.text)}
-          {kpi("Items at risk", `${atRisk} / ${items.length}`, "late, past target or low confidence", atRisk ? "#8A5300" : NX.text)}
-          {kpi("Avg confidence", `${Math.round(avgConf * 100)}%`, "open items, after dependencies", schConfColor(avgConf))}
+          {kpi("Forecast finish", schFmt(finish, true), vsTarget === null ? "no target set" : vsTarget > 0 ? `${vsTarget}d after target` : vsTarget < 0 ? `${-vsTarget}d before target` : "on target", NX.text)}
+          {kpi("Vs baseline", vsBaseline === null ? "—" : schSigned(vsBaseline), baseFinish ? `baseline ${schFmt(baseFinish)}` : "", NX.text)}
+          {kpi("Items at risk", `${atRisk} / ${items.length}`, "over buffer, past target or low confidence", NX.text)}
+          {kpi("Avg confidence", `${Math.round(avgConf * 100)}%`, "open items, after dependencies", NX.text)}
         </div>
         <div style={{ flex: 1 }} />
         {whatIf && whatIf.days ? (
@@ -4388,7 +4391,7 @@ function ScheduleView({ project, onChange }) {
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 22, height: 10, borderRadius: 5, background: `${CAT_NEW.Process}40`, border: `1px solid ${CAT_NEW.Process}` }} />Forecast</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 22, height: 10, borderRadius: 5, border: `1.5px dashed ${NX.ring}` }} />Current plan (when shifted)</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 22, height: 4, borderRadius: 2, background: "#B8C3D8" }} />Baseline</span>
-            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 22, height: 10, background: `linear-gradient(90deg, ${CAT_NEW.Issue}, ${CAT_NEW.Issue}00)` }} />Uncertainty (lower confidence = longer tail)</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 22, height: 10, borderRadius: "0 4px 4px 0", border: `1px dashed ${CAT_NEW.Process}99`, background: `repeating-linear-gradient(135deg, ${CAT_NEW.Process}38 0 3px, transparent 3px 7px)` }} />Buffer (reserved margin)</span>
             <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span style={{ width: 9, height: 9, transform: "rotate(45deg)", background: NX.text }} />Target date</span>
           </div>
           <div style={{ flex: 1, minHeight: 0, display: "flex" }}>
@@ -4422,8 +4425,8 @@ function ScheduleView({ project, onChange }) {
                           </div>
                         </div>
                         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 2, flex: "none" }}>
-                          <span style={{ fontSize: 12.5, fontWeight: 700, color: x.state === "done" ? NX.weak : schConfColor(x.eff) }}>{x.state === "done" ? "✓" : `${Math.round(x.eff * 100)}%`}</span>
-                          <span style={{ fontSize: 11.5, fontWeight: 600, color: x.vsBase > 0 ? "#B42318" : x.vsBase < 0 ? "#0B6B53" : NX.weak }}>{schSigned(x.vsBase)}</span>
+                          <span style={{ fontSize: 12.5, fontWeight: 700, color: x.state === "done" ? NX.weak : x.eff < 0.4 ? "#9A3B2E" : NX.sub }}>{x.state === "done" ? "✓" : `${Math.round(x.eff * 100)}%`}</span>
+                          <span style={{ fontSize: 11.5, fontWeight: 600, color: (x.vsBase - x.band) > 0 ? "#9A3B2E" : NX.weak }}>{schSigned(x.vsBase)}</span>
                         </div>
                       </button>
                     );
@@ -4513,8 +4516,8 @@ function ScheduleView({ project, onChange }) {
                           <div title={it.name} style={{ position: "absolute", left: X(x.start) + DAY_PX / 2 - 11, top: barY + 1, width: 22, height: 22, transform: "rotate(45deg) scale(0.78)", borderRadius: 4, background: x.state === "done" ? col : `${col}`, border: `2px solid ${late ? "#B42318" : NX.text}`, boxSizing: "border-box" }} />
                         ) : (
                           <>
-                            {/* uncertainty tail */}
-                            {x.band > 0 && <div style={{ position: "absolute", left: bx + bw, top: barY, width: x.band * DAY_PX, height: barH, borderRadius: "0 8px 8px 0", background: `linear-gradient(90deg, ${tailCol}AA, ${tailCol}00)` }} />}
+                            {/* buffer: reserved margin after the forecast (quiet hatch, never louder than the bar) */}
+                            {x.band > 0 && <div title={`Buffer ${x.band}d${it.buffer?.mode === "pct" ? ` (${it.buffer.value}% of baseline duration)` : ""} · used ${Math.max(0, Math.min(x.band, x.vsBase))}d`} style={{ position: "absolute", left: bx + bw, top: barY + 4, width: x.band * DAY_PX, height: barH - 8, borderRadius: "0 6px 6px 0", background: `repeating-linear-gradient(135deg, ${col}38 0 3px, transparent 3px 7px)`, borderTop: `1px dashed ${col}99`, borderBottom: `1px dashed ${col}99`, borderRight: `1px dashed ${col}99`, boxSizing: "border-box" }} />}
                             {/* forecast bar */}
                             <div style={{ position: "absolute", left: bx, top: barY, width: bw, height: barH, borderRadius: 8, background: `${col}40`, border: `1.5px solid ${col}`, boxSizing: "border-box", overflow: "hidden", boxShadow: on ? `0 0 0 3px ${NX.accent}33` : "none" }}>
                               <div style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: solidW, background: col }} />
@@ -4524,12 +4527,14 @@ function ScheduleView({ project, onChange }) {
                             {as && ps && schDiff(as, ps) !== 0 && x.state !== "done" && <div title={`Actual start ${schFmt(as)}`} style={{ position: "absolute", left: X(as) - 1, top: barY - 3, width: 2, height: barH + 6, background: NX.text, borderRadius: 1 }} />}
                           </>
                         )}
-                        {/* slip label */}
-                        {x.state !== "done" && x.vsBase !== 0 && (
-                          <div style={{ position: "absolute", left: (isMs ? X(x.start) + DAY_PX + 14 : bx + bw + x.band * DAY_PX + 6), top: barY + 3, fontSize: 11.5, fontWeight: 700, color: x.vsBase > 0 ? "#B42318" : "#0B6B53", whiteSpace: "nowrap" }}>{schSigned(x.vsBase)}</div>
-                        )}
+                        {/* slip label: quiet grey; red text only when the slip exceeds the buffer */}
+                        {x.state !== "done" && x.vsBase !== 0 && (() => {
+                          const net = x.vsBase - x.band, inBuf = x.vsBase > 0 && net <= 0;
+                          const txt = x.vsBase < 0 ? schSigned(x.vsBase) : inBuf ? `${schSigned(x.vsBase)} · in buffer` : x.band > 0 ? `${schSigned(net)} over buffer` : schSigned(x.vsBase);
+                          return <div style={{ position: "absolute", left: (isMs ? X(x.start) + DAY_PX + 14 : bx + bw + x.band * DAY_PX + 6), top: barY + 4, fontSize: 11.5, fontWeight: net > 0 ? 600 : 500, color: net > 0 ? "#9A3B2E" : NX.weak, whiteSpace: "nowrap" }}>{txt}</div>;
+                        })()}
                         {/* target */}
-                        {tg && <div title={`Target ${schFmt(tg, true)}`} style={{ position: "absolute", left: X(tg) + DAY_PX / 2 - 6, top: r.y + 38, width: 12, height: 12, transform: "rotate(45deg)", background: x.vsTarget > 0 ? "#B42318" : NX.text, border: "2px solid #fff", boxSizing: "border-box" }} />}
+                        {tg && <div title={`Target ${schFmt(tg, true)}`} style={{ position: "absolute", left: X(tg) + DAY_PX / 2 - 6, top: r.y + 38, width: 12, height: 12, transform: "rotate(45deg)", background: NX.text, border: "2px solid #fff", boxSizing: "border-box" }} />}
                         {/* drag preview label */}
                         {drag && drag.id === it.id && (drag.d !== 0 || drag.ph) && (
                           <div style={{ position: "absolute", left: Math.max(0, bx), top: barY - 24, zIndex: 20, padding: "3px 10px", borderRadius: 999, background: NX.text, color: "#fff", fontSize: 11.5, fontWeight: 600, whiteSpace: "nowrap", pointerEvents: "none" }}>
@@ -4647,6 +4652,32 @@ function ScheduleDetail({ item, items, rel, base, view, today, whatIf, setWhatIf
         </div>
         <button type="button" onClick={() => onPatch({ baselineStart: item.plannedStart, baselineEnd: item.plannedEnd })} style={{ alignSelf: "flex-start", padding: "5px 12px", borderRadius: 999, border: `1px solid #D9E0EC`, background: "#fff", color: NX.sub, fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Re-baseline this item</button>
       </div>
+
+      {/* buffer */}
+      {item.kind !== "milestone" && (() => {
+        const bf = item.buffer || null, mode = bf?.mode || "none", used = Math.max(0, Math.min(r.band, r.vsBase));
+        const setMode = (m) => onPatch({ buffer: m === "none" ? null : { mode: m, value: bf?.value || (m === "pct" ? 10 : 7) } });
+        const seg = (m, label) => <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m} style={{ flex: 1, padding: "6px 0", border: "none", borderRadius: 999, background: mode === m ? "#fff" : "transparent", boxShadow: mode === m ? "0 1px 3px rgba(13,21,48,0.14)" : "none", color: mode === m ? NX.text : NX.sub, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{label}</button>;
+        return (
+          <div style={sect}>
+            <span style={cap}>Buffer</span>
+            <div style={{ display: "flex", gap: 2, padding: 3, borderRadius: 999, background: "#EEF1F6" }}>{seg("none", "None")}{seg("days", "Days")}{seg("pct", "% of duration")}</div>
+            {mode !== "none" && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12.5, color: NX.sub }}>
+                <input type="number" min={1} max={mode === "pct" ? 100 : 365} value={bf?.value ?? ""} onChange={e => onPatch({ buffer: { mode, value: Math.max(0, Number(e.target.value)) } })} style={{ ...inp, width: 84 }} />
+                {mode === "pct" ? "% of baseline duration" : "days after the forecast finish"}
+              </label>
+            )}
+            {mode !== "none" && r.band > 0 && (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12.5, color: NX.sub }}><span>Buffer {r.band}d</span><b style={{ color: r.vsBase > r.band ? "#9A3B2E" : NX.text }}>{used}d used{r.vsBase > r.band ? ` · ${r.vsBase - r.band}d over` : ""}</b></div>
+                <div style={{ height: 6, borderRadius: 3, background: "#EEF1F6", overflow: "hidden" }}><div style={{ width: `${Math.min(100, Math.round(used / r.band * 100))}%`, height: "100%", background: r.vsBase > r.band ? "#C98A80" : "#9FB3D9" }} /></div>
+              </>
+            )}
+            <span style={{ fontSize: 11.5, color: NX.weak, lineHeight: 1.5 }}>A reserved margin after the forecast. Slip against the baseline is absorbed by it first; only the excess is flagged.</span>
+          </div>
+        );
+      })()}
 
       {/* confidence */}
       <div style={sect}>
