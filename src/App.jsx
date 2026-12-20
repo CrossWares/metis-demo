@@ -4213,7 +4213,18 @@ const schToday = (p) => {
 // Phase → node palette (Concept / Organization / Process / Issue / Artifact)
 const SCH_PHASE_CAT = { plan: "Concept", requirements: "Concept", design: "Organization", build: "Process", test: "Issue", release: "Artifact" };
 const SCH_CAT_ORDER = ["Concept", "Organization", "Process", "Issue", "Artifact"];
-const schPhaseColor = (phase, idx) => CAT_NEW[SCH_PHASE_CAT[String(phase || "").toLowerCase()] || SCH_CAT_ORDER[idx % SCH_CAT_ORDER.length]];
+// Lanes are a tree encoded as "Parent / Child / Grandchild" strings, so item.phase and project.schedule.lanes stay plain strings.
+const LANE_SEP = " / ", LANE_MAX_DEPTH = 3;
+const laneParts = (ph) => String(ph || "Other").split(LANE_SEP);
+const laneDepth = (ph) => laneParts(ph).length - 1;
+const laneLeaf = (ph) => laneParts(ph).slice(-1)[0];
+const laneParentOf = (ph) => laneParts(ph).slice(0, -1).join(LANE_SEP);
+const laneOrder = (list) => {   // parents first, each followed by its own sub-lanes
+  const all = []; list.forEach(p => { const pt = laneParts(p); for (let k = 1; k <= pt.length; k++) { const q = pt.slice(0, k).join(LANE_SEP); if (!all.includes(q)) all.push(q); } });
+  const kids = {}; all.forEach(p => { const par = laneParentOf(p); (kids[par] = kids[par] || []).push(p); });
+  const out = []; const walk = (par) => (kids[par] || []).forEach(p => { out.push(p); walk(p); }); walk(""); return out;
+};
+const schPhaseColor = (phase, idx) => CAT_NEW[SCH_PHASE_CAT[String(laneParts(phase)[0] || "").toLowerCase()] || SCH_CAT_ORDER[idx % SCH_CAT_ORDER.length]];
 const schInk = (hex) => { const n = parseInt(hex.slice(1), 16); const l = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)); return l > 150 ? NX.text : "#fff"; };
 
 // Items a project has: explicit schedule if present, otherwise derived from the legacy task list (sequential assumption).
@@ -4319,7 +4330,7 @@ function ScheduleView({ project, onChange }) {
   const base = useMemo(() => schCompute(items, today), [items, today]);
   const view = useMemo(() => whatIf && whatIf.days ? schCompute(items, today, { [whatIf.id]: whatIf.days }) : base, [items, today, whatIf, base]);
 
-  const ROW_H = 52, PH_H = 38, HEAD_H = 56, LIST_W = 300;
+  const ROW_H = 52, PH_H = 38, SUB_H = 34, HEAD_H = 56, LIST_W = 300;
 
   // time range
   const rangeLive = useMemo(() => {
@@ -4337,14 +4348,16 @@ function ScheduleView({ project, onChange }) {
   const X = (d) => schDiff(d, range.start) * DAY_PX;
 
   // rows (phases in order of first appearance)
-  const phases = useMemo(() => { const o = [...(project.schedule?.lanes || [])]; items.forEach(i => { if (!o.includes(i.phase || "Other")) o.push(i.phase || "Other"); }); return o; }, [items, project.schedule?.lanes]);
+  const phases = useMemo(() => { const o = [...(project.schedule?.lanes || [])]; items.forEach(i => { if (!o.includes(i.phase || "Other")) o.push(i.phase || "Other"); }); return laneOrder(o); }, [items, project.schedule?.lanes]);
   const ordRef = useRef({}); // row order inside a phase follows start dates, but stays fixed while a bar is dragged
   if (!drag) { const m = {}; items.forEach(i => { m[i.id] = view[i.id]?.start?.getTime?.() || 0; }); ordRef.current = m; }
   const rows = useMemo(() => {
     const out = []; let y = 0;
-    phases.forEach((ph, pi) => {
-      out.push({ t: "phase", ph, pi, y, h: PH_H }); y += PH_H;
-      items.filter(i => (i.phase || "Other") === ph).sort((a, b) => (ordRef.current[a.id] ?? 0) - (ordRef.current[b.id] ?? 0)).forEach(it => { out.push({ t: "item", it, pi, y, h: ROW_H }); y += ROW_H; });
+    const roots = phases.filter(p => !laneDepth(p));
+    phases.forEach((ph) => {
+      const depth = laneDepth(ph), pi = Math.max(0, roots.indexOf(laneParts(ph)[0])), h = depth ? SUB_H : PH_H;
+      out.push({ t: "phase", ph, pi, depth, y, h }); y += h;
+      items.filter(i => (i.phase || "Other") === ph).sort((a, b) => (ordRef.current[a.id] ?? 0) - (ordRef.current[b.id] ?? 0)).forEach(it => { out.push({ t: "item", it, pi, depth, y, h: ROW_H }); y += ROW_H; });
     });
     return { list: out, H: y };
   }, [items, phases, view, drag]);
@@ -4390,12 +4403,15 @@ function ScheduleView({ project, onChange }) {
   // swim lanes: add a new one at the bottom, remove an empty one
   const [addingLane, setAddingLane] = useState(false), [laneName, setLaneName] = useState("");
   const ADD_H = 56, totalH = rows.H + ADD_H;
-  const addLane = () => {
-    const nm = laneName.trim().slice(0, 28);
-    if (!nm || phases.some(p => p.toLowerCase() === nm.toLowerCase())) { setAddingLane(false); setLaneName(""); return; }
-    commit(src.items, [...phases, nm]); setAddingLane(false); setLaneName("");
+  const [laneParent, setLaneParent] = useState(""), [subFor, setSubFor] = useState(null), [subName, setSubName] = useState("");
+  const addLane = (parent = "", raw = laneName) => {
+    const nm = raw.replace(/\//g, "-").trim().slice(0, 28), full = parent ? parent + LANE_SEP + nm : nm;
+    setAddingLane(false); setLaneName(""); setSubFor(null); setSubName("");
+    if (!nm || phases.some(p => p.toLowerCase() === full.toLowerCase())) return;
+    commit(src.items, laneOrder([...phases, full]));
   };
-  const removeLane = (ph) => { if (src.items.some(i => (i.phase || "Other") === ph)) return; commit(src.items, phases.filter(p => p !== ph)); };
+  const hasKids = (ph) => phases.some(p => laneParentOf(p) === ph);
+  const removeLane = (ph) => { if (src.items.some(i => (i.phase || "Other") === ph) || hasKids(ph)) return; commit(src.items, phases.filter(p => p !== ph)); };
   // drag & drop of bars: move the whole bar, or pull its left / right edge
   const EDGE = 8;
   const hitMode = (e, barL, barW, isMs) => {
@@ -4526,23 +4542,37 @@ function ScheduleView({ project, onChange }) {
               <div style={{ flex: `0 0 ${HEAD_H}px`, display: "flex", alignItems: "flex-end", padding: "0 16px 10px", fontSize: 11, fontWeight: 600, color: NX.weak, letterSpacing: "0.06em", borderBottom: `1px solid ${NX.line}` }}>ITEM · OWNER</div>
               <div ref={listRef} style={{ flex: 1, overflow: "hidden", position: "relative" }}>
                 <div style={{ position: "relative", height: totalH }}>
-                  {rows.list.map((r, i) => r.t === "phase" ? (
-                    <div key={`p${i}`} style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 8, padding: "0 16px", background: "#EDF1F8", borderBottom: `1px solid ${NX.line}` }}>
-                      <span style={{ width: 10, height: 10, borderRadius: "50%", background: schPhaseColor(r.ph, r.pi) }} />
-                      <span style={{ fontSize: 13.5, fontWeight: 700 }}>{r.ph}</span>
-                      <span style={{ fontSize: 12, color: NX.weak }}>{items.filter(x => (x.phase || "Other") === r.ph).length}</span>
-                      {!items.some(x => (x.phase || "Other") === r.ph) && (
+                  {rows.list.map((r, i) => r.t === "phase" ? (() => {
+                    const sub = r.depth > 0, own = items.filter(x => (x.phase || "Other") === r.ph).length, empty = !own && !hasKids(r.ph), editing = subFor === r.ph;
+                    return (
+                    <div key={`p${i}`} style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 8, padding: `0 12px 0 ${16 + r.depth * 14}px`, background: sub ? "#F4F7FB" : "#EDF1F8", borderBottom: `1px solid ${NX.line}` }}>
+                      {sub && <span aria-hidden="true" style={{ width: 8, height: 8, borderLeft: `1.5px solid ${NX.ring}`, borderBottom: `1.5px solid ${NX.ring}`, marginRight: -2, alignSelf: "flex-start", marginTop: 9, flex: "none" }} />}
+                      <span style={{ width: sub ? 8 : 10, height: sub ? 8 : 10, borderRadius: "50%", background: schPhaseColor(r.ph, r.pi), flex: "none" }} />
+                      {editing ? (
+                        <form onSubmit={(e) => { e.preventDefault(); addLane(r.ph, subName); }} style={{ display: "flex", gap: 6, flex: 1, minWidth: 0 }}>
+                          <input autoFocus value={subName} onChange={(e) => setSubName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setSubFor(null); setSubName(""); } }} placeholder={`Sub-lane of ${laneLeaf(r.ph)}`} maxLength={28}
+                            style={{ flex: 1, minWidth: 0, padding: "4px 10px", border: `1px solid ${NX.accent}`, borderRadius: 999, fontSize: 12.5, fontFamily: FONT, color: NX.text, outline: "none", background: "#fff" }} />
+                          <button type="submit" style={{ padding: "4px 10px", borderRadius: 999, border: "none", background: NX.accent, color: "#fff", fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>Add</button>
+                          <button type="button" aria-label="Cancel" onClick={() => { setSubFor(null); setSubName(""); }} style={{ border: "none", background: "transparent", color: NX.weak, fontSize: 16, lineHeight: 1, cursor: "pointer", padding: "2px 4px" }}>×</button>
+                        </form>
+                      ) : (
                         <>
-                          <span style={{ fontSize: 11.5, color: NX.weak, marginLeft: 4 }}>Drag items here</span>
-                          <button type="button" aria-label={`Remove lane ${r.ph}`} title="Remove empty lane" onClick={() => removeLane(r.ph)} style={{ marginLeft: "auto", border: "none", background: "transparent", color: NX.weak, fontSize: 16, lineHeight: 1, cursor: "pointer", padding: "2px 4px" }}>×</button>
+                          <span style={{ fontSize: sub ? 13 : 13.5, fontWeight: sub ? 600 : 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", minWidth: 0 }}>{laneLeaf(r.ph)}</span>
+                          <span style={{ fontSize: 12, color: NX.weak }}>{own}</span>
+                          {empty && !sub && <span style={{ fontSize: 11.5, color: NX.weak, marginLeft: 4, whiteSpace: "nowrap" }}>Drag items here</span>}
+                          <span style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 2, flex: "none" }}>
+                            {r.depth < LANE_MAX_DEPTH && <button type="button" aria-label={`Add sub-lane to ${r.ph}`} title="Add sub-lane" onClick={() => { setSubFor(r.ph); setSubName(""); }} style={{ border: "none", background: "transparent", color: NX.weak, fontSize: 11.5, fontWeight: 600, cursor: "pointer", padding: "2px 6px", fontFamily: "inherit", whiteSpace: "nowrap" }}>+ Sub</button>}
+                            {empty && <button type="button" aria-label={`Remove lane ${r.ph}`} title="Remove empty lane" onClick={() => removeLane(r.ph)} style={{ border: "none", background: "transparent", color: NX.weak, fontSize: 16, lineHeight: 1, cursor: "pointer", padding: "2px 4px" }}>×</button>}
+                          </span>
                         </>
                       )}
                     </div>
-                  ) : (() => {
+                    );
+                  })() : (() => {
                     const x = view[r.it.id], ch = stateChip(r.it, x), on = selId === r.it.id, dim = chain && !chain.has(r.it.id);
                     return (
                       <button key={r.it.id} type="button" onClick={() => setSelId(on ? null : r.it.id)}
-                        style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 10, padding: "0 16px 0 32px", textAlign: "left", background: on ? "#EEF3FF" : "#fff", border: "none", borderBottom: `1px solid ${NX.line}`, cursor: "pointer", fontFamily: "inherit", opacity: dim ? 0.4 : 1 }}>
+                        style={{ position: "absolute", left: 0, right: 0, top: r.y, height: r.h, display: "flex", alignItems: "center", gap: 10, padding: `0 16px 0 ${32 + r.depth * 14}px`, textAlign: "left", background: on ? "#EEF3FF" : "#fff", border: "none", borderBottom: `1px solid ${NX.line}`, cursor: "pointer", fontFamily: "inherit", opacity: dim ? 0.4 : 1 }}>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13.5, fontWeight: 500, color: NX.text, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{r.it.name}</div>
                           <div style={{ display: "flex", alignItems: "center", gap: 6, marginTop: 3 }}>
@@ -4559,8 +4589,12 @@ function ScheduleView({ project, onChange }) {
                   })())}
                   <div style={{ position: "absolute", left: 0, right: 0, top: rows.H, height: ADD_H, display: "flex", alignItems: "center", padding: "0 16px" }}>
                     {addingLane ? (
-                      <form onSubmit={(e) => { e.preventDefault(); addLane(); }} style={{ display: "flex", gap: 6, width: "100%" }}>
-                        <input autoFocus value={laneName} onChange={(e) => setLaneName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setAddingLane(false); setLaneName(""); } }} placeholder="Lane name" maxLength={28}
+                      <form onSubmit={(e) => { e.preventDefault(); addLane(laneParent); }} style={{ display: "flex", gap: 6, width: "100%" }}>
+                        <select value={laneParent} onChange={(e) => setLaneParent(e.target.value)} aria-label="Parent lane" style={{ flex: "0 1 96px", minWidth: 0, padding: "8px 6px", border: `1px solid ${NX.ring}`, borderRadius: 999, fontSize: 12, fontFamily: FONT, color: NX.sub, background: "#fff" }}>
+                          <option value="">Top level</option>
+                          {phases.filter(p => laneDepth(p) < LANE_MAX_DEPTH).map(p => <option key={p} value={p}>{"\u00A0\u00A0".repeat(laneDepth(p)) + laneLeaf(p)}</option>)}
+                        </select>
+                        <input autoFocus value={laneName} onChange={(e) => setLaneName(e.target.value)} onKeyDown={(e) => { if (e.key === "Escape") { setAddingLane(false); setLaneName(""); } }} placeholder={laneParent ? "Sub-lane name" : "Lane name"} maxLength={28}
                           style={{ flex: 1, minWidth: 0, padding: "8px 12px", border: `1px solid ${NX.accent}`, borderRadius: 999, fontSize: 13, fontFamily: FONT, color: NX.text, outline: "none", background: "#fff" }} />
                         <button type="submit" style={{ padding: "8px 14px", borderRadius: 999, border: "none", background: NX.accent, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer", fontFamily: FONT }}>Add</button>
                       </form>
