@@ -724,6 +724,53 @@ const ONT_GRAVITY_NODES = ONT_NODES.map(n => {
   };
 });
 const ONT_GRAVITY_EDGES = ONT_EDGES.map(([source, target]) => ({ source, target, strength: 0.6 }));
+const GLOSSARY_NODE_CAT = (() => {
+  // Glossary term -> one of the 5 core node groups (inferred from what the term denotes)
+  const g = {
+    Concept: ["Project", "Project Scope", "Scope", "Upstream Design", "Conditional Completion", "Project Design", "Project Life Cycle", "Project Phase", "Activity Duration", "Activity Duration Estimates", "Duration", "Predecessor", "Start Date", "Finish Date", "Schedule Performance Index", "Preparation Phase", "Phase Zero", "Cost Performance Index", "Actual Cost", "Activity Cost", "Basis of Estimates", "Estimate at Completion", "Budget at Completion", "Estimate to Complete", "Business Value", "Reliability", "Process", "Process Approach", "Critical Thinking", "Critical Analysis", "Interpersonal Skills", "Resource", "Systems Thinking", "Six Sigma", "Emotional Intelligence", "Value Delivery System", "Practice", "Just-in-Time", "Lean Production", "Procurement Strategy", "Tool", "Risk Appetite", "Tacit Knowledge", "Explicit Knowledge", "Knowledge Areas", "Formal Authority", "Expert Authority", "Project Management Body of Knowledge", "Lessons Learned", "Benefit", "Benchmark", "Pre-Agreement", "Agile", "Development Approach", "Predictive Development Approach", "Incremental Development Approach", "Hybrid Approach", "Adaptive Development Approach", "Adaptive Life Cycle", "Flow", "Flowchart", "Planned Value", "Velocity", "Work Effort", "Work Performance Information", "Lead", "Earned Value"],
+    Artifact: ["Project Charter", "Project Management Plan", "WBS (Work Breakdown Structure)", "WBS Dictionary", "Work Package", "Project Scope Statement", "Output", "Result", "Product", "Deliverable", "Acceptance Criteria", "Requirement", "Requirements Traceability Matrix", "Requirements Documentation", "Requirements Management Plan", "Epic", "User Story", "Product Backlog", "Backlog", "Scope Statement", "Scope Baseline", "Scope Management Plan", "Product Scope", "Project Blueprint", "Schedule Baseline", "Project Schedule", "Project Schedule Network Diagram", "Activity Attributes", "Milestone", "Milestone Chart", "Roadmap", "Release Plan", "Schedule Management Plan", "Schedule Model", "Gantt Chart", "Exit Criteria", "Cost Baseline", "Cost Management Plan", "Cost Estimate", "Performance Measurement Baseline", "Quality Report", "Quality Policy", "Affinity Diagram", "Specification", "Quality Management Plan", "Quality Metrics", "Quality Requirement", "Team Charter", "Ground Rules", "Model", "Resource Calendar", "Resource Management Plan", "Kanban Board", "Cost-Reimbursable Contract", "Time and Material Contract", "Business Case", "Procurement Documents", "Procurement Management Plan", "Request for Proposal", "Risk Register", "Risk Log", "Risk Management Plan", "Risk Response Plan", "Risk Breakdown Structure", "Probability and Impact Matrix", "Cause-and-Effect Diagram", "Communications Management Plan", "Information Radiator", "Progress Report", "Dashboard", "Task Board", "Issue Log", "Project Documents", "Project Management Information System", "Configuration Management Plan", "Stakeholder Engagement Plan", "ADKAR Model", "Strategic Plan", "Stakeholder Engagement Assessment Matrix", "Lessons Learned Register", "Lessons Learned Repository", "Benefits Management Plan", "Change Management Plan", "Change Request", "Change Log", "Project Plan", "Increment", "Iteration Backlog", "Story Points", "Story Map", "Prototype", "Prompt List", "Baseline", "Feature", "Dual Concern Model", "Statement of Work", "Artifact", "Burnup Chart", "Burndown Chart", "Plan for Plan"],
+    Process: ["Acceptance", "Decomposition", "Business Analysis", "Scope Definition", "Scope Management", "Product Analysis", "Requirements Definition", "Phase Gate", "Initiating", "Activity", "Critical Path", "Schedule Compression", "Timebox", "Timeboxed Scheduling", "On-Demand Scheduling", "Release", "Iteration", "Sprint", "Critical Path Method", "Kickoff Meeting", "Process Gate", "Stretching", "EVM (Earned Value Management)", "Earned Value Analysis", "Analogous Estimating", "Bottom-Up Estimating", "Reserve Analysis", "Cost-Benefit Analysis", "Value Engineering", "Parametric Estimating", "Three-Point Estimating", "Variance Analysis", "Quality Control", "Inspection", "Verification", "Validation", "Defect Repair", "Corrective Action", "Preventive Action", "Continuous Improvement", "Review", "PDCA Cycle", "PDSA Cycle", "Executing Process Group", "Quality Assurance", "Coaching", "Mentoring", "Continuous Learning", "Resource Smoothing", "Resource Optimization", "Acquire Resources", "Resource Leveling", "Systems Engineering", "Systems Analysis", "Kanban", "Make-or-Buy Analysis", "Risk Identification", "Identify Risks", "Qualitative Risk Analysis", "Quantitative Risk Analysis", "Statistical Sampling", "Escalation", "Risk Management", "Communication Methods", "Active Listening", "Retrospective Meeting", "Knowledge Management", "Coordination Meeting", "Knowledge Management (Metis)", "Change Management", "Organizational Process Assets", "Project Management", "Change Control", "Change Control System", "Benchmarking", "Tailoring", "Develop Project Plan", "Execute Project Plan", "Scrum", "Iteration Planning", "Iteration Retrospective", "Iteration Review", "Planning Poker", "Retrospective", "Brainstorming", "Crashing", "Fast Tracking", "Nominal Group Technique", "Planning Process Group", "Product Management", "Product Life Cycle"],
+    Organization: ["Business Analyst", "Project Team", "Project Organization Chart", "RACI Chart", "Responsibility Assignment Matrix", "Scrum Team", "Scrum Master", "Development Team", "Virtual Team", "Center of Excellence", "Directive Leadership", "Supportive Leadership", "Governance", "Matrix Organization", "Performing Organization", "Supplier", "Escalation Line", "Communication Line", "Report Line", "Stakeholder", "Stakeholder Register", "Stakeholder Analysis", "Project Sponsor", "Project Manager", "Project Leader", "Enterprise Environmental Factors", "Change Control Board", "Operations", "Portfolio", "Program", "Program Management", "Decision Maker", "Decision Path", "Decision Route", "Approval Authority", "Approval Scheme", "Hub Person", "Power Map", "Key Person", "Product Owner"],
+    Issue: ["Scope Creep", "Scope Change", "Requirement Change", "Schedule Variance", "Approval Delay", "Cost Variance", "Contingency Reserve", "Management Reserve", "Skill Mismatch", "Organizational Change", "Responsibility Boundary", "Knowledge Bottleneck", "Contingency", "Assumption", "Constraint", "Trigger Condition", "Silent Risk", "Risk Buffering", "Change", "Information Concentration", "Information Asymmetry", "Information Dispersion", "Communication Gap Risk", "Conflict", "Stakeholder Dynamics", "Slack", "Float"],
+  };
+  const m = {};
+  Object.keys(g).forEach(c => g[c].forEach(t => { m[t] = c; }));
+  return m;
+})();
+// Sample Gravity: the 84-node ontology plus every Glossary term as an extra node.
+// Weighting is not decided yet: no edges, smallest size tier, scattered across the field (overlap accepted); colour = inferred core group.
+let _sampleGravCache = null;
+function getSampleGravityNodes() {
+  if (_sampleGravCache) return _sampleGravCache;
+  const outer = Math.max(1, ...ONT_GRAVITY_NODES.map(n => n.orbit ?? 1));
+  const seen = new Set(ONT_GRAVITY_NODES.map(n => String(n.label || n.id).toLowerCase()));
+  const extra = [];
+  Object.keys(GLOSSARY_DATA).forEach(cat => GLOSSARY_DATA[cat].forEach(t => {
+    const key = String(t.term).toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    extra.push({ id: "gl:" + t.term, label: t.term, abbr: t.term.slice(0, 2), category: GLOSSARY_NODE_CAT[t.term] || "Concept", orbit: outer, coupling: 1, glossary: true, gcat: cat });
+  }));
+  // Fixed identifiers (not a ranking): ontology nodes #001–#084 in definition order, glossary-only terms #085– in glossary order. Append-only.
+  _sampleGravCache = [...ONT_GRAVITY_NODES.map((n, i) => ({ ...n, num: i + 1 })), ...extra.map((n, i) => ({ ...n, num: ONT_GRAVITY_NODES.length + i + 1 }))];
+  return _sampleGravCache;
+}
+// Glossary <-> Gravity link: one entry per term (lower-case key) with its fixed number and its node id.
+let _termIndexCache = null;
+function getTermIndex() {
+  if (_termIndexCache) return _termIndexCache;
+  const byNode = {}, byTerm = {};
+  getSampleGravityNodes().forEach(n => { byNode[String(n.label || n.id).toLowerCase()] = n; });
+  Object.keys(GLOSSARY_DATA).forEach(cat => GLOSSARY_DATA[cat].forEach(t => {
+    const k = String(t.term).toLowerCase();
+    if (byTerm[k]) return;
+    const n = byNode[k];
+    byTerm[k] = { term: t.term, cat, def: t.def, num: n ? n.num : null, nodeId: n ? n.id : null };
+  }));
+  _termIndexCache = byTerm;
+  return byTerm;
+}
+const fmtNum = (n) => "#" + String(n).padStart(3, "0");
 
 // ── New UI theme (icon-rail redesign) ──
 const NX = {
@@ -745,6 +792,16 @@ function ProjectGravityGraph(props) {
   return <GravityGraphInner {...props} />;
 }
 
+// Short code for the grey node caption: acronym in parentheses, else initials of the words, else the first 3 letters.
+function nodeAbbr(n) {
+  if (n.abbr && !n.glossary) return String(n.abbr).toUpperCase();
+  const label = String(n.label || n.id || "");
+  const m = label.match(/\(([A-Za-z][A-Za-z0-9&]{1,5})\)/);
+  if (m) return m[1].toUpperCase();
+  const words = label.replace(/\(.*?\)/g, " ").split(/[\s\-\/]+/).filter(w => w && !/^(of|and|the|for|to|a|an|in|on|at|by)$/i.test(w));
+  if (words.length >= 2) return words.slice(0, 4).map(w => w[0]).join("").toUpperCase();
+  return (words[0] || label).slice(0, 3).toUpperCase();
+}
 function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulate, draggable = true, size = "page", query = "" }) {
   const isPage = size === "page";
   const [activeFilter, setActiveFilter] = useState("all");
@@ -753,18 +810,26 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   const [dragPos, setDragPos] = useState({}); // { nodeId: {x,y} } ドラッグで動かした位置の上書き
   const [draggingId, setDraggingId] = useState(null);
   const [showLabels, setShowLabels] = useState(true);
+  const [codeMode, setCodeMode] = useState("abbr"); // grey caption under every node: "abbr" (WBS / PL) | "core" (O_#01) | "num" (#12)
   const dragMoved = useRef(false);
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
 
-  const W = isPage ? 700 : 560, H = isPage ? 640 : 560, cx = W / 2, cy = H / 2;
-  // 最外周のリングがキャンバス内に収まるよう、半径はキャンバスの短辺から逆算する(リングは常に真円)。
-  const maxRadius = (Math.min(W, H) / 2 - 52) / 0.88;
+  // ring radii are derived from the original canvas size (rings stay true circles); the canvas itself is padded so that the
+  // imaginary Lv6 / Lv7 rings (where the unweighted glossary nodes may also be scattered) fit inside.
+  const W0 = isPage ? 700 : 560, H0 = isPage ? 640 : 560;
+  const maxRadius = (Math.min(W0, H0) / 2 - 52) / 0.88;
+  const EXTRA_LV = 2;
+  const maxOrbit = Math.max(1, ...nodes.filter(n => !n.glossary).map(n => n.orbit ?? 1));
+  const rFromOrbit = (orbit) => (orbit / maxOrbit) * maxRadius * 0.88 + 22;
+  const W = 2 * (rFromOrbit(maxOrbit + EXTRA_LV) + 24), H = W, cx = W / 2, cy = H / 2;
 
   // 半径 = orbit(中心核からの距離)。同心円上の距離にMeaningを持たせる。
   // ※接続数が多いほど中心に近づける、という仕様はまだ採用しない(HANによる重みづけが定まっていないため)。
-  const maxOrbit = Math.max(1, ...nodes.map(n => n.orbit ?? 1));
-  const rFromOrbit = (orbit) => (orbit / maxOrbit) * maxRadius * 0.88 + 22;
+  // Rings are unchanged (one per orbit). The inner 4 rings are Priority Lv1–Lv4: everything inside Lv4 is a high-priority node.
+  // Glossary terms (lower priority) are placed at random outside the Lv4 ring.
+  const LV = 4;
+  const isOuter = (n) => !!n.glossary;
 
   // Nodesの大きさは「コア/サテライト」ではなく、そのNodesに繋がるエッジの本数(接続数)で決まる3段階ルール。
   // 大=PM(中心核のみ)／中=接続2本以上／小=接続0〜1本。
@@ -780,14 +845,14 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   const dense = nodes.length > 36;
   const TIER_RADIUS = isPage ? (dense ? { core: 32, mid: 17, small: 11 } : { core: 32, mid: 18, small: 14 }) : (dense ? { core: 24, mid: 12, small: 8 } : { core: 24, mid: 14, small: 10 });
   const sizeTier = (n) => n.orbit === 0 ? "core" : (edgeCountOf(n.id) >= 2 ? "mid" : "small");
-  const packRadius = (n) => TIER_RADIUS[sizeTier(n)];
+  const packRadius = (n) => TIER_RADIUS[n.glossary ? "small" : sizeTier(n)];
 
   // 5Categoryのカテゴリごとに全周(360°)を扇形(セクター)に分け、セクターの幅はNodes数に比例させる。
   // セクター内は黄金角でばらして配置する(半径=軌道は据え置き)。Nodesが一か所に固まらず、できるだけ全周に散るようにする。
   const CAT_ORDER = ["concept", "org", "proc", "issue", "artifact"];
   const sectorOf = {};
   const sectorMembers = {};
-  nodes.filter(n => n.orbit !== 0).forEach(n => { const k = CATEGORY_TO_ID[n.category] || "concept"; (sectorMembers[k] = sectorMembers[k] || []).push(n); });
+  nodes.filter(n => n.orbit !== 0 && !isOuter(n)).forEach(n => { const k = CATEGORY_TO_ID[n.category] || "concept"; (sectorMembers[k] = sectorMembers[k] || []).push(n); });
   Object.values(sectorMembers).forEach(arr => arr.sort((a, b) => (a.orbit ?? 1) - (b.orbit ?? 1)));
   {
     const counts = CAT_ORDER.map(c => (sectorMembers[c] || []).length);
@@ -806,7 +871,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   const coreN = nodes.find(n => n.orbit === 0);
   if (coreN) { basePos[coreN.id] = { x: cx, y: cy }; placedCircles.push({ x: cx, y: cy, r: packRadius(coreN) }); }
 
-  [...nodes].filter(n => n.orbit !== 0).sort((a, b) => (a.orbit ?? 1) - (b.orbit ?? 1)).forEach(n => {
+  [...nodes].filter(n => n.orbit !== 0 && !isOuter(n)).sort((a, b) => (a.orbit ?? 1) - (b.orbit ?? 1)).forEach(n => {
     const catId = CATEGORY_TO_ID[n.category] || "concept";
     const members = sectorMembers[catId] || [n];
     const idx = members.findIndex(g => g.id === n.id);
@@ -832,6 +897,14 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
     placedCircles.push({ x, y, r: rr });
     basePos[n.id] = { x, y };
   });
+  // Outer (low-priority) nodes: random placement in the band outside the Lv4 ring; no collision avoidance (overlap is accepted).
+  {
+    const gl = nodes.filter(isOuter);
+    const Rin = rFromOrbit(Math.min(LV, maxOrbit)) + 16, Rout = rFromOrbit(maxOrbit + EXTRA_LV);   // glossary nodes are unweighted: anywhere outside Lv4, out to an assumed Lv7 ring
+    let seed = 20261220;
+    const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    gl.forEach((n) => { const a = rnd() * Math.PI * 2, rr = Math.sqrt(Rin * Rin + (Rout * Rout - Rin * Rin) * rnd()); basePos[n.id] = { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr }; });
+  }
   // ドラッグで動かしたNodesも同様に盤面内へクランプする。それ以外は自動配置のまま。
   const pos = {};
   nodes.forEach(n => {
@@ -891,9 +964,23 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   const neighbors = new Set();
   if (selId) resolvedEdges.forEach(e => { if (e.a === selId) neighbors.add(e.b); if (e.b === selId) neighbors.add(e.a); });
   const q = (query || "").trim().toLowerCase();
-  const matches = (n) => !q || String(n.label || n.id).toLowerCase().includes(q) || String(n.id).toLowerCase().includes(q);
+  const qNum = q.replace(/^#/, "");
+  const matches = (n) => !q || String(n.label || n.id).toLowerCase().includes(q) || String(n.id).toLowerCase().includes(q)
+    || (/^\d+$/.test(qNum) && codeOf[n.id] && (codeOf[n.id].num === qNum.padStart(3, "0") || codeOf[n.id].num.startsWith(qNum)));
   const catCount = (c) => nodes.filter(n => n.category === c).length;
   const fid = `nodeShadow-${size}`;
+
+  // caption codes: "#12" = running number by priority; "O_#01" = core-group letter + running number within the group
+  const codeOf = {};
+  {
+    const L = { concept: "C", org: "O", proc: "P", issue: "I", artifact: "A" }, seq = {};
+    let g = 0;
+    const withNum = nodes.map((n, i) => ({ n, num: typeof n.num === "number" ? n.num : i + 1 }));
+    withNum.filter(x => x.n.orbit !== 0).sort((a, b) => a.num - b.num).forEach(({ n, num }) => {
+      const id = CATEGORY_TO_ID[n.category] || "concept"; seq[id] = (seq[id] || 0) + 1; g += 1;
+      codeOf[n.id] = { num: String(num).padStart(3, "0"), n: num, core: `${L[id]}_#${String(seq[id]).padStart(2, "0")}` };
+    });
+  }
 
   const chip = { display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 999, background: "#fff", border: `1px solid ${NX.line}`, fontSize: 13, fontWeight: 500, color: "#2A3350", cursor: "pointer", fontFamily: "inherit", boxShadow: "0 1px 3px rgba(13,21,48,0.05)" };
 
@@ -915,6 +1002,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           {draggable && isSimulating && (
             <span style={{ fontSize: 12.5, fontWeight: 600, color: "#8A5300", background: "#FFF1D6", border: "1px solid #F5DDA6", borderRadius: 999, padding: "6px 12px" }}>Simulating</span>
           )}
+          <button onClick={() => setCodeMode(m => m === "abbr" ? "core" : m === "core" ? "num" : m === "num" ? "off" : "abbr")} style={chip} title="Grey caption under each node">Code <b style={{ fontWeight: 700, color: codeMode === "off" ? NX.weak : NX.accent }}>{codeMode === "abbr" ? "#085_WBS" : codeMode === "core" ? "O_#01" : codeMode === "num" ? "#085" : "Off"}</b></button>
           <button onClick={() => setShowLabels(v => !v)} style={chip}>Labels <b style={{ fontWeight: 700, color: showLabels ? "#1F8A5C" : NX.weak }}>{showLabels ? "On" : "Off"}</b></button>
           {draggable && (
             <button onClick={handleReset} disabled={!isSimulating} style={{ ...chip, cursor: isSimulating ? "pointer" : "default", color: isSimulating ? "#2A3350" : "#A9B3C7" }}>↺ Reset layout</button>
@@ -935,6 +1023,9 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
         {Array.from({ length: maxOrbit }, (_, i) => i + 1).map(o => (
           <circle key={o} cx={cx} cy={cy} r={rFromOrbit(o)} fill="none" stroke={NX.ring} strokeWidth={1} strokeDasharray="4 5" opacity={isPage ? 0.9 : 0.8} />
         ))}
+        {isPage && Array.from({ length: Math.min(LV, maxOrbit) }, (_, i) => i + 1).map(o => (
+          <text key={"lv" + o} x={cx + 4} y={cy - rFromOrbit(o) - 4} fontSize={9} fontWeight={600} fill="#9AA5BA" style={{ pointerEvents: "none", letterSpacing: "0.04em" }}>Lv{o}</text>
+        ))}
         {resolvedEdges.map((e, i) => {
           const na = nodes.find(n => n.id === e.a), nb = nodes.find(n => n.id === e.b);
           const relevant = activeFilter === "all" || (CATEGORY_TO_ID[na?.category] === activeFilter && CATEGORY_TO_ID[nb?.category] === activeFilter);
@@ -946,7 +1037,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
               strokeDasharray={e.hold ? "5 4" : undefined} opacity={selId && !hot ? 0.3 : 0.7} />
           );
         })}
-        {nodes.map((n) => {
+        {[...nodes.filter(isOuter), ...nodes.filter(n => !isOuter(n))].map((n) => {
           const p = pos[n.id]; if (!p) return null;
           const catId = CATEGORY_TO_ID[n.category] || "concept";
           if (!(activeFilter === "all" || catId === activeFilter || n.orbit === 0)) return null;
@@ -972,6 +1063,14 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
               )}
             </g>
           );
+        })}
+        {/* grey captions under every node (page and Top preview) */}
+        {codeMode !== "off" && nodes.map((n) => {
+          const p = pos[n.id]; if (!p || n.orbit === 0) return null;
+          const catId = CATEGORY_TO_ID[n.category] || "concept";
+          if (!(activeFilter === "all" || catId === activeFilter)) return null;
+          const code = codeMode === "abbr" ? `#${codeOf[n.id]?.num}_${nodeAbbr(n)}` : codeMode === "num" ? `#${codeOf[n.id]?.num}` : codeOf[n.id]?.core;
+          return <text key={"c" + n.id} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={matches(n) ? 0.95 : 0.25} style={{ pointerEvents: "none" }}>{code}</text>;
         })}
         {/* ラベル(ページ版): Nodesが多いときは接続の多いNodes・選択/近傍・ホバー時のみ表示 */}
         {isPage && showLabels && nodes.map((n) => {
@@ -2082,12 +2181,15 @@ const GL_ACCENT = "#2257F0";
 
 function genId() { return Math.random().toString(36).slice(2,9); }
 function initGlossary() {
-  const d={};
-  GLOSSARY_CATS.forEach(cat=>{ d[cat]=GLOSSARY_DATA[cat].map(t=>({...t,id:genId()})); });
+  // every term gets a fixed number (same number as its node in the Gravity sample); user-added terms continue after the last one
+  const idx = getTermIndex(), d={};
+  GLOSSARY_CATS.forEach(cat=>{ d[cat]=GLOSSARY_DATA[cat].map(t=>({...t,id:genId(),num:idx[String(t.term).toLowerCase()]?.num ?? null})); });
+  let next = Math.max(0, ...getSampleGravityNodes().map(n => n.num || 0));
+  GLOSSARY_CATS.forEach(cat=>{ d[cat].forEach(t=>{ if (t.num == null) t.num = ++next; }); });
   return d;
 }
 
-function GlossaryView() {
+function GlossaryView({ focus, canJump, onOpenInGravity }) {
   const [glossary, setGlossary] = useState(initGlossary);
   const [activeCategory, setActiveCategory] = useState(GLOSSARY_CATS[0]);
   const [searchQuery, setSearchQuery] = useState("");
@@ -2096,6 +2198,22 @@ function GlossaryView() {
   const [addingNew, setAddingNew] = useState(false);
   const [newBuf, setNewBuf] = useState({term:"",def:""});
   const [deleteConfirm, setDeleteConfirm] = useState(null);
+  const [hiId, setHiId] = useState(null);
+  // jump-in from Gravity: open that term's category, scroll to it and flash it
+  useEffect(() => {
+    if (!focus) return;
+    const k = String(focus.term || "").toLowerCase();
+    for (const cat of GLOSSARY_CATS) {
+      const t = (glossary[cat] || []).find(x => String(x.term).toLowerCase() === k);
+      if (t) {
+        setSearchQuery(""); setActiveCategory(cat); setHiId(t.id);
+        setTimeout(() => { document.querySelector(`[data-tid="${t.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }, 80);
+        setTimeout(() => setHiId(null), 2600);
+        break;
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
 
   const isSearching = searchQuery.trim().length > 0;
   const q = searchQuery.trim().toLowerCase();
@@ -2106,7 +2224,7 @@ function GlossaryView() {
     const hits=[];
     GLOSSARY_CATS.forEach(cat=>{
       (glossary[cat]||[]).forEach(t=>{
-        if(t.term.toLowerCase().includes(q)||t.def.toLowerCase().includes(q)) hits.push({...t,category:cat});
+        if(t.term.toLowerCase().includes(q)||t.def.toLowerCase().includes(q)||(/^#?\d+$/.test(q)&&typeof t.num==="number"&&(t.num===parseInt(q.replace("#",""),10)||fmtNum(t.num).slice(1).startsWith(q.replace("#",""))))) hits.push({...t,category:cat});
       });
     });
     return hits;
@@ -2119,7 +2237,7 @@ function GlossaryView() {
   }
   function saveAdd(){
     if(!newBuf.term.trim()) return;
-    setGlossary(g=>({...g,[activeCategory]:[...g[activeCategory],{...newBuf,id:genId()}]}));
+    setGlossary(g=>({...g,[activeCategory]:[...g[activeCategory],{...newBuf,id:genId(),num:Math.max(0,...GLOSSARY_CATS.flatMap(c=>(g[c]||[]).map(x=>x.num||0)))+1}]}));
     setAddingNew(false); setNewBuf({term:"",def:""});
   }
   function doDelete(){
@@ -2146,15 +2264,16 @@ function GlossaryView() {
       </div>
     );
     return (
-      <div style={rowBase}>
+      <div data-tid={t.id} style={{...rowBase,background:hiId===t.id?"#EEF3FF":"transparent",transition:"background .4s",borderRadius:hiId===t.id?10:0}}>
         <div style={{fontSize:14.5,fontWeight:600,color:NX.text,lineHeight:1.5,paddingTop:1,display:"flex",flexDirection:"column",gap:4}}>
-          <span>{t.term}</span>
+          <span>{t.term}{typeof t.num==="number"&&<span style={{marginLeft:8,fontSize:11.5,fontWeight:600,color:"#9AA5BA"}}>{fmtNum(t.num)}</span>}</span>
           {t.isMetisOriginal && (
             <span style={{fontSize:11,fontWeight:600,color:NX.pm,background:"#E4EBFD",border:"none",borderRadius: 999,padding:"2px 10px",alignSelf:"flex-start",letterSpacing:"0.04em"}}>Metis Original</span>
           )}
         </div>
         <div style={{fontSize:14,color:NX.sub,lineHeight:1.7}}>{t.def}</div>
-        <div style={{display:"flex",gap:6,justifyContent:"flex-end",paddingTop:2}}>
+        <div style={{display:"flex",gap:6,justifyContent:"flex-end",paddingTop:2,flexWrap:"wrap"}}>
+          {canJump&&getTermIndex()[String(t.term).toLowerCase()]&&<button onClick={()=>onOpenInGravity?.(t.term)} title="Show this term as a node in Gravity" style={{background:"none",border:"none",cursor:"pointer",color:NX.accent,fontSize:12.5,fontWeight:600,padding:3,whiteSpace:"nowrap"}}>Gravity ↗</button>}
           <button onClick={()=>{setEditingId(t.id);setEditBuf({term:t.term,def:t.def});setAddingNew(false);}}
             style={{background:"none",border:"none",cursor:"pointer",color:C.textWeak,fontSize:13,padding:3}}>✎</button>
           <button onClick={()=>setDeleteConfirm({cat,id:t.id})}
@@ -2392,7 +2511,7 @@ function GanttView({ project, onTaskSelect, selectedTaskId }) {
 }
 
 // ── Gravity View（SVG直接描画）──
-function GravityView({ project, onUpdateGravity }) {
+function GravityView({ project, onUpdateGravity, focus, onOpenGlossary }) {
   const [activeTab, setActiveTab] = useState("gravity");
   const [selectedNode, setSelectedNode] = useState(null);
   const [simCoupling, setSimCoupling] = useState(null); // ドラッグシミュレーション中の仮結合度 { nodeId: value }
@@ -2400,12 +2519,20 @@ function GravityView({ project, onUpdateGravity }) {
   const [newNodeForm, setNewNodeForm] = useState({ id: "", category: "Concept" });
   const [newEdgeForm, setNewEdgeForm] = useState({ source: "", target: "", edge_type: "Dependency" });
   const [graphQuery, setGraphQuery] = useState("");
+  // jump-in from the Glossary: select the node that belongs to that term
+  useEffect(() => {
+    if (!focus || !project?.isSample) return;
+    const k = String(focus.term || "").toLowerCase();
+    const hit = getSampleGravityNodes().find(n => String(n.label || n.id).toLowerCase() === k);
+    if (hit) { setSelectedNode(hit); setActiveTab("gravity"); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus?.nonce]);
   const canvasRef = useRef(null);
   const chartRef  = useRef(null);
   const { nodes, edges: projectEdges, drift } = project?.gravity || { nodes: [], edges: [], drift: { labels:[], plan:[], actual:[] } };
   // Sample PRJ: 固定84Nodesの参考オントロジー(ONT_GRAVITY_NODES)を使う。
   // 新規作成・実Project: project.gravity.nodesをそのまま使う(TBD義=空。新規作成直後は空状態を表示する、以前からの仕様)。
-  const gravNodes = project?.isSample ? ONT_GRAVITY_NODES : (nodes || []);
+  const gravNodes = project?.isSample ? getSampleGravityNodes() : (nodes || []);
   const edges = project?.isSample ? ONT_GRAVITY_EDGES : (projectEdges || []);
 
   // Drift chartをCanvas2Dで描画
@@ -2479,8 +2606,9 @@ function GravityView({ project, onUpdateGravity }) {
     return              { stroke: "#DCE6FD", width: 1.0,     opacity: 0.45 };
   };
 
-  const avgCoupling = (gravNodes.reduce((a, n) => a + n.coupling, 0) / gravNodes.length).toFixed(1);
-  const highGravity = gravNodes.filter(n => n.coupling / maxC > 0.7).length;
+  const statNodes = gravNodes.filter(n => !n.glossary);
+  const avgCoupling = (statNodes.reduce((a, n) => a + n.coupling, 0) / Math.max(1, statNodes.length)).toFixed(1);
+  const highGravity = statNodes.filter(n => n.coupling / maxC > 0.7).length;
 
   // ユーザーが手動でAdd nodeする。数値パラメータは低めの初期値を与え、
   // 実際の重要度は既存のシミュレーション/ドラッグ操作で後から調整してもらう前提。
@@ -2525,7 +2653,7 @@ function GravityView({ project, onUpdateGravity }) {
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <h1 style={{ margin: 0, fontSize: 26, fontWeight: 700, letterSpacing: "-0.01em", color: NX.text }}>Gravity View</h1>
             <span style={{ padding: "3px 10px", borderRadius: 999, background: "color-mix(in srgb, " + NX.accent + " 10%, #fff)", color: NX.accent, fontSize: 12.5, fontWeight: 600 }}>
-              {project?.isSample ? "Sample · 84-node ontology" : `${gravNodes.length} nodes`}
+              {project?.isSample ? `Sample · 84-node ontology + ${gravNodes.filter(n => n.glossary).length} glossary terms` : `${gravNodes.length} nodes`}
             </span>
           </div>
           <div style={{ fontSize: 14, color: NX.sub, marginTop: 2 }}>Drag nodes to try layouts. Click a node to inspect its relations.</div>
@@ -2580,7 +2708,7 @@ function GravityView({ project, onUpdateGravity }) {
                 {simCoupling && <span style={{ fontSize: 13, fontWeight: 600, color: "#8A5300", background: "#FFF1D6", border: "1px solid #F5DDA6", borderRadius: 999, padding: "1px 8px", textTransform: "none", letterSpacing: 0 }}>Estimated</span>}
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 2, maxHeight: 250, overflowY: "auto" }}>
-                {[...gravNodes].sort((a, b) => (simCoupling ? (simCoupling[b.id] ?? 0) - (simCoupling[a.id] ?? 0) : b.coupling - a.coupling)).slice(0, 30).map((n, i) => {
+                {[...gravNodes].filter(n => !n.glossary).sort((a, b) => (simCoupling ? (simCoupling[b.id] ?? 0) - (simCoupling[a.id] ?? 0) : b.coupling - a.coupling)).slice(0, 30).map((n, i) => {
                   const cVal = simCoupling ? (simCoupling[n.id] ?? n.coupling) : n.coupling;
                   const pct = Math.round((cVal / (simCoupling ? 5 : maxC)) * 100);
                   const isSelected = selectedNode?.id === n.id;
@@ -2604,7 +2732,7 @@ function GravityView({ project, onUpdateGravity }) {
               {selectedNode ? (
                 <div style={{ background: "#F5F8FC", borderRadius: 16, padding: "12px 14px" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 4, gap: 8 }}>
-                    <span style={{ fontSize: 15, fontWeight: 700, color: NX.text }}>{selectedNode.label || selectedNode.id}</span>
+                    <span style={{ fontSize: 15, fontWeight: 700, color: NX.text }}>{selectedNode.label || selectedNode.id}{typeof selectedNode.num === "number" && <span style={{ marginLeft: 8, fontSize: 11.5, fontWeight: 600, color: "#9AA5BA" }}>{fmtNum(selectedNode.num)}</span>}</span>
                     <span style={{ fontSize: 15, fontWeight: 700, color: NX.accent }}>{(selectedNode.coupling || 0).toFixed(1)}</span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12.5, color: NX.sub, marginBottom: 10 }}>
@@ -2630,6 +2758,17 @@ function GravityView({ project, onUpdateGravity }) {
                       );
                     })}
                   </div>
+                  {project?.isSample && (() => {
+                    const g = getTermIndex()[String(selectedNode.label || selectedNode.id).toLowerCase()];
+                    if (!g) return null;
+                    return (
+                      <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${NX.line}` }}>
+                        <div style={{ fontSize: 11, fontWeight: 600, color: NX.weak, letterSpacing: "0.06em", textTransform: "uppercase", marginBottom: 4 }}>Glossary · {g.cat}</div>
+                        <div style={{ fontSize: 12.5, color: NX.sub, lineHeight: 1.6, display: "-webkit-box", WebkitLineClamp: 5, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{g.def}</div>
+                        <button onClick={() => onOpenGlossary?.(g.term)} style={{ marginTop: 8, padding: "6px 14px", borderRadius: 999, border: `1px solid ${NX.line}`, background: "#fff", color: NX.accent, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>Open in Glossary →</button>
+                      </div>
+                    );
+                  })()}
                   {!project?.isSample && selectedNode.orbit !== 0 && (
                     <button onClick={() => handleDeleteNode(selectedNode.id)}
                       style={{ marginTop: 12, width: "100%", padding: "8px 0", fontSize: 13, fontWeight: 600, color: C.critical, background: "#fff", border: `1px solid ${C.critical}55`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>
@@ -3978,7 +4117,7 @@ function buildNextActionContext(p, gNodes) {
   if (late.length) lines.push("In-progress / delayed tasks: " + late.slice(0, 8).join(" / "));
   const ev = (p.events || []).map(e => `${e.date} ${e.text}`);
   if (ev.length) lines.push("Recent events: " + ev.slice(0, 6).join(" / "));
-  const top = [...gNodes].filter(n => n.orbit !== 0).sort((a, b) => (b.coupling || 0) - (a.coupling || 0)).slice(0, 6).map(n => n.label || n.id);
+  const top = [...gNodes].filter(n => n.orbit !== 0 && !n.glossary).sort((a, b) => (b.coupling || 0) - (a.coupling || 0)).slice(0, 6).map(n => n.label || n.id);
   if (top.length) lines.push("High-coupling nodes: " + top.join("、"));
   return lines.join("\n");
 }
@@ -4749,6 +4888,8 @@ export default function App() {
   });
   const [createOpen, setCreateOpen] = useState(false);
   const [activeNavTab, setActiveNavTab] = useState("Top");
+  const [glFocus, setGlFocus] = useState(null);     // Gravity -> Glossary jump
+  const [gravFocus, setGravFocus] = useState(null); // Glossary -> Gravity jump
   const [axisOpen, setAxisOpen] = useState(null); // "S" | "D" | null — Top の Static/Dynamic カードで開閉
   const [alertOpen, setAlertOpen] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null); // Task詳細パネル用
@@ -4971,7 +5112,7 @@ export default function App() {
     return <LoginScreen initialMode={loginInitialMode} onBack={() => setOnboardingSeen(false)} />;
   }
 
-  const gNodes = p.isSample ? ONT_GRAVITY_NODES : (p.gravity?.nodes || []);
+  const gNodes = p.isSample ? getSampleGravityNodes() : (p.gravity?.nodes || []);
   const gEdges = p.isSample ? ONT_GRAVITY_EDGES : (p.gravity?.edges || []);
   const critCount = (p.alerts || []).filter(a => a.level === "critical").length;
   const trendArr = p.trend || [];
@@ -5051,20 +5192,7 @@ export default function App() {
             style={{ width: 48, height: 48, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(255,255,255,0.18)", border: "1px solid rgba(255,255,255,0.45)", borderRadius: 16, color: "#fff", cursor: "pointer" }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /><path d="M19 16v4M17 18h4" /></svg>
           </button>
-          <button type="button" aria-label="Account" onClick={() => setAcctOpen(v => !v)}
-            style={{ width: 40, height: 40, borderRadius: "50%", background: "linear-gradient(135deg,#F6D58A,#E39A1F)", color: "#3A2600", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer", fontFamily: "inherit" }}>{acctInitial}</button>
         </div>
-        {acctOpen && (
-          <>
-            <div onClick={() => setAcctOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
-            <div style={{ position: "fixed", left: 94, bottom: 16, width: 250, zIndex: 41, ...card, padding: "14px 16px", boxShadow: "0 12px 32px rgba(13,21,48,0.18)" }}>
-              <div style={{ fontSize: 11, color: NX.weak, fontWeight: 600, letterSpacing: "0.06em", marginBottom: 4 }}>SIGNED IN AS</div>
-              <div style={{ fontSize: 13.5, color: NX.text, wordBreak: "break-all", marginBottom: 12 }}>{session.user.email}</div>
-              <button onClick={handleLogout} style={{ width: "100%", padding: "8px 0", fontSize: 13, fontWeight: 600, color: NX.sub, background: "#fff", border: `1px solid #D9E0EC`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>Log out</button>
-              <div style={{ fontSize: 11, color: NX.weak, marginTop: 10, textAlign: "center" }}>Metis alpha v0.3.0</div>
-            </div>
-          </>
-        )}
       </nav>
 
       {/* MAIN */}
@@ -5147,12 +5275,27 @@ export default function App() {
               </div>
             )}
           </div>
+          <div style={{ position: "relative" }}>
+            <button type="button" aria-label="Account" onClick={() => setAcctOpen(v => !v)}
+            style={{ width: 40, height: 40, flex: "none", borderRadius: "50%", background: "linear-gradient(135deg,#F6D58A,#E39A1F)", color: "#3A2600", display: "flex", alignItems: "center", justifyContent: "center", fontWeight: 700, fontSize: 15, border: "none", cursor: "pointer", fontFamily: "inherit" }}>{acctInitial}</button>
+            {acctOpen && (
+          <>
+            <div onClick={() => setAcctOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 40 }} />
+            <div style={{ position: "absolute", right: 0, top: "calc(100% + 10px)", width: 250, zIndex: 41, ...card, padding: "14px 16px", boxShadow: "0 12px 32px rgba(13,21,48,0.18)" }}>
+              <div style={{ fontSize: 11, color: NX.weak, fontWeight: 600, letterSpacing: "0.06em", marginBottom: 4 }}>SIGNED IN AS</div>
+              <div style={{ fontSize: 13.5, color: NX.text, wordBreak: "break-all", marginBottom: 12 }}>{session.user.email}</div>
+              <button onClick={handleLogout} style={{ width: "100%", padding: "8px 0", fontSize: 13, fontWeight: 600, color: NX.sub, background: "#fff", border: `1px solid #D9E0EC`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>Log out</button>
+              <div style={{ fontSize: 11, color: NX.weak, marginTop: 10, textAlign: "center" }}>Metis alpha v0.3.0</div>
+            </div>
+          </>
+        )}
+          </div>
         </header>
 
         {/* Page body */}
         {activeNavTab === "Glossary" ? (
           <div style={{ flex: 1, minHeight: 0, margin: "0 28px 24px", ...card, overflow: "hidden", display: "flex" }}>
-            <GlossaryView />
+            <GlossaryView focus={glFocus} canJump={!!p.isSample} onOpenInGravity={(term) => { setGravFocus({ term, nonce: Date.now() }); setActiveNavTab("Gravity"); }} />
           </div>
         ) : activeNavTab === "Timeline" ? (
           <div style={{ flex: 1, minHeight: 0, margin: "0 28px 24px", ...card, overflow: "hidden", display: "flex" }}>
@@ -5164,7 +5307,7 @@ export default function App() {
           </div>
         ) : activeNavTab === "Gravity" ? (
           <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "0 28px 28px" }}>
-            <GravityView project={p} onUpdateGravity={handleGravityUpdate} />
+            <GravityView project={p} onUpdateGravity={handleGravityUpdate} focus={gravFocus} onOpenGlossary={(term) => { setGlFocus({ term, nonce: Date.now() }); setActiveNavTab("Glossary"); }} />
           </div>
         ) : (
           <div style={{ flex: 1, minHeight: 0, overflow: "auto", padding: "0 28px 32px", display: "flex", flexDirection: "column", gap: 14 }}>
