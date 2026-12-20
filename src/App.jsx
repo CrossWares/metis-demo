@@ -809,20 +809,18 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   const [tooltip, setTooltip] = useState(null);
   const [dragPos, setDragPos] = useState({}); // { nodeId: {x,y} } ドラッグで動かした位置の上書き
   const [draggingId, setDraggingId] = useState(null);
-  const [showLabels, setShowLabels] = useState(true);
-  const [codeMode, setCodeMode] = useState("abbr"); // grey caption under every node: "abbr" (WBS / PL) | "core" (O_#01) | "num" (#12)
+  const codeMode = "abbr"; // grey caption under every node: "#085_WBS"
   const dragMoved = useRef(false);
   const wrapRef = useRef(null);
   const svgRef = useRef(null);
 
-  // ring radii are derived from the original canvas size (rings stay true circles); the canvas itself is padded so that the
-  // imaginary Lv6 / Lv7 rings (where the unweighted glossary nodes may also be scattered) fit inside.
+  // Ring radii come from the original canvas (700x640 / 560x560). The drawing area is then made square and ~10% larger in height,
+  // so the whole figure (rings + scattered nodes) reads as one circle and is shown ~10% smaller.
   const W0 = isPage ? 700 : 560, H0 = isPage ? 640 : 560;
   const maxRadius = (Math.min(W0, H0) / 2 - 52) / 0.88;
-  const EXTRA_LV = 2;
+  const W = Math.round(H0 / 0.9), H = W, cx = W / 2, cy = H / 2;
   const maxOrbit = Math.max(1, ...nodes.filter(n => !n.glossary).map(n => n.orbit ?? 1));
   const rFromOrbit = (orbit) => (orbit / maxOrbit) * maxRadius * 0.88 + 22;
-  const W = 2 * (rFromOrbit(maxOrbit + EXTRA_LV) + 24), H = W, cx = W / 2, cy = H / 2;
 
   // 半径 = orbit(中心核からの距離)。同心円上の距離にMeaningを持たせる。
   // ※接続数が多いほど中心に近づける、という仕様はまだ採用しない(HANによる重みづけが定まっていないため)。
@@ -897,13 +895,23 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
     placedCircles.push({ x, y, r: rr });
     basePos[n.id] = { x, y };
   });
-  // Outer (low-priority) nodes: random placement in the band outside the Lv4 ring; no collision avoidance (overlap is accepted).
+  // Outer (low-priority) nodes: random placement outside the Lv4 ring, densest around Lv5–Lv6 and thinning towards the edge (Lv7 side); overlap accepted.
   {
     const gl = nodes.filter(isOuter);
-    const Rin = rFromOrbit(Math.min(LV, maxOrbit)) + 16, Rout = rFromOrbit(maxOrbit + EXTRA_LV);   // glossary nodes are unweighted: anywhere outside Lv4, out to an assumed Lv7 ring
+    const Rin = rFromOrbit(Math.min(LV, maxOrbit)) + 12, Rmax = W / 2 - 14;
+    const step = rFromOrbit(2) - rFromOrbit(1), peak = rFromOrbit(maxOrbit) + 0.5 * step, sig = 0.85 * step;
     let seed = 20261220;
     const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    gl.forEach((n) => { const a = rnd() * Math.PI * 2, rr = Math.sqrt(Rin * Rin + (Rout * Rout - Rin * Rin) * rnd()); basePos[n.id] = { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr }; });
+    gl.forEach((n) => {
+      let rr = Rin;
+      for (let k = 0; k < 200; k++) {
+        rr = Math.sqrt(Rin * Rin + (Rmax * Rmax - Rin * Rin) * rnd());          // uniform over area
+        const w = 0.3 + 0.7 * Math.exp(-(((rr - peak) / sig) ** 2));            // bias: dense at Lv5–6, sparse at the edge
+        if (rnd() < w) break;
+      }
+      const a = rnd() * Math.PI * 2;
+      basePos[n.id] = { x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr };
+    });
   }
   // ドラッグで動かしたNodesも同様に盤面内へクランプする。それ以外は自動配置のまま。
   const pos = {};
@@ -1002,8 +1010,6 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           {draggable && isSimulating && (
             <span style={{ fontSize: 12.5, fontWeight: 600, color: "#8A5300", background: "#FFF1D6", border: "1px solid #F5DDA6", borderRadius: 999, padding: "6px 12px" }}>Simulating</span>
           )}
-          <button onClick={() => setCodeMode(m => m === "abbr" ? "core" : m === "core" ? "num" : m === "num" ? "off" : "abbr")} style={chip} title="Grey caption under each node">Code <b style={{ fontWeight: 700, color: codeMode === "off" ? NX.weak : NX.accent }}>{codeMode === "abbr" ? "#085_WBS" : codeMode === "core" ? "O_#01" : codeMode === "num" ? "#085" : "Off"}</b></button>
-          <button onClick={() => setShowLabels(v => !v)} style={chip}>Labels <b style={{ fontWeight: 700, color: showLabels ? "#1F8A5C" : NX.weak }}>{showLabels ? "On" : "Off"}</b></button>
           {draggable && (
             <button onClick={handleReset} disabled={!isSimulating} style={{ ...chip, cursor: isSimulating ? "pointer" : "default", color: isSimulating ? "#2A3350" : "#A9B3C7" }}>↺ Reset layout</button>
           )}
@@ -1071,24 +1077,6 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           if (!(activeFilter === "all" || catId === activeFilter)) return null;
           const code = codeMode === "abbr" ? `#${codeOf[n.id]?.num}_${nodeAbbr(n)}` : codeMode === "num" ? `#${codeOf[n.id]?.num}` : codeOf[n.id]?.core;
           return <text key={"c" + n.id} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={matches(n) ? 0.95 : 0.25} style={{ pointerEvents: "none" }}>{code}</text>;
-        })}
-        {/* ラベル(ページ版): Nodesが多いときは接続の多いNodes・選択/近傍・ホバー時のみ表示 */}
-        {isPage && showLabels && nodes.map((n) => {
-          const p = pos[n.id]; if (!p || n.orbit === 0) return null;
-          const catId = CATEGORY_TO_ID[n.category] || "concept";
-          if (!(activeFilter === "all" || catId === activeFilter)) return null;
-          const isSel = selId === n.id;
-          const show = nodes.length <= 36 || edgeCountOf(n.id) >= 4 || isSel || neighbors.has(n.id) || hoveredId === n.id;
-          if (!show) return null;
-          const s = nodeLabelOf(n), w = textWidth(s, 11) + 14, h = 20, r = nodeR(n);
-          const y = Math.min(p.y + r + 6, H - h - 2);
-          const lx = Math.min(Math.max(p.x - w / 2, 2), W - w - 2);
-          return (
-            <g key={"l" + n.id} opacity={matches(n) ? 1 : 0.22} style={{ pointerEvents: "none" }}>
-              <rect x={lx} y={y} width={w} height={h} rx={7} fill="#fff" stroke={NX.canvasLine} />
-              <text x={lx + w / 2} y={y + h / 2 + 0.5} textAnchor="middle" dominantBaseline="central" fontSize={11} fontWeight={500} fill="#2A3350">{s}</text>
-            </g>
-          );
         })}
       </svg>
 
@@ -2684,7 +2672,6 @@ function GravityView({ project, onUpdateGravity, focus, onOpenGlossary }) {
             <ProjectGravityGraph key={project?.id} nodes={gravNodes} edges={edges} selectedNode={selectedNode} onSelectNode={setSelectedNode} onSimulate={setSimCoupling} draggable={true} size="page" query={graphQuery} />
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
               <span style={{ padding: "6px 14px", borderRadius: 12, background: "#fff", border: `1px solid ${NX.line}`, fontSize: 13, color: "#2A3350" }}>{gravNodes.length} nodes · {edges.length} relations</span>
-              <span style={{ fontSize: 13, color: NX.weak }}>Semantic Space · MDM Engine</span>
             </div>
           </div>
 
