@@ -4439,6 +4439,7 @@ function ScheduleView({ project, onChange }) {
   };
 
   const setBaseline = () => { commit(items.map(i => ({ ...i, baselineStart: i.plannedStart, baselineEnd: i.plannedEnd }))); setConfirmBase(false); };
+  const deleteItem = (id) => { setWhatIf(null); setSelId(null); commit(src.items.filter(i => i.id !== id).map(i => (i.deps || []).includes(id) ? { ...i, deps: i.deps.filter(d => d !== id) } : i)); };
   const addItem = (lane) => {
     const id = `s${Date.now().toString(36)}`; const ph = (typeof lane === "string" && lane) || sel?.phase || phases[phases.length - 1] || "Plan";
     const ni = { id, name: "New item", kind: "task", phase: ph, owner: project.owner || "", plannedStart: schKey(today), plannedEnd: schKey(schAdd(today, 13)), baselineStart: schKey(today), baselineEnd: schKey(schAdd(today, 13)), actualStart: "", actualEnd: "", target: "", progress: 0, confidence: 0.7, deps: sel ? [sel.id] : [] };
@@ -4694,14 +4695,14 @@ function ScheduleView({ project, onChange }) {
         </div>
 
         {/* detail panel */}
-        {sel && <ScheduleDetail key={sel.id} item={sel} items={items} rel={rel} base={base} view={view} today={today} whatIf={whatIf} setWhatIf={setWhatIf} onPatch={(ch) => patch(sel.id, ch)} onClose={() => setSelId(null)} onSelect={setSelId} projectDue={projectTargetStr(project)} />}
+        {sel && <ScheduleDetail key={sel.id} item={sel} items={items} rel={rel} base={base} view={view} today={today} whatIf={whatIf} setWhatIf={setWhatIf} onPatch={(ch) => patch(sel.id, ch)} onDelete={() => deleteItem(sel.id)} onClose={() => setSelId(null)} onSelect={setSelId} projectDue={projectTargetStr(project)} />}
       </div>
     </div>
   );
 }
 const projectTargetStr = (p) => p.due || "";
 
-function ScheduleDetail({ item, items, rel, base, view, today, whatIf, setWhatIf, onPatch, onClose, onSelect }) {
+function ScheduleDetail({ item, items, rel, base, view, today, whatIf, setWhatIf, onPatch, onClose, onSelect, onDelete }) {
   const r = view[item.id], r0 = base[item.id];
   const downstream = [...rel.downstream(item.id)];
   const upstream = [...rel.upstream(item.id)];
@@ -4737,6 +4738,8 @@ function ScheduleDetail({ item, items, rel, base, view, today, whatIf, setWhatIf
         <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
           <span style={{ padding: "2px 10px", borderRadius: 999, background: "#EEF1F6", fontSize: 12, fontWeight: 600, color: NX.sub }}>{item.phase || "Other"}</span>
           <span style={{ fontSize: 12.5, color: NX.sub }}>{item.owner || "No owner"}</span>
+          <span style={{ flex: 1 }} />
+          <button type="button" onClick={onDelete} aria-label="Delete item" style={{ border: "none", background: "none", color: "#9A3B2E", fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", padding: "2px 4px" }}>Delete</button>
         </div>
       </div>
 
