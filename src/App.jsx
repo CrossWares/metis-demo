@@ -985,28 +985,29 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   const selId = selectedNode?.id;
   const adj = {};
   resolvedEdges.forEach(e => { (adj[e.a] = adj[e.a] || new Set()).add(e.b); (adj[e.b] = adj[e.b] || new Set()).add(e.a); });
-  // ホバー強調: 軽い演出にとどめる。対象ノードと連携先は通常表示のまま、それ以外を少し薄くし、つながるエッジだけ青にする。
-  // 再描画せずDOMを直接更新する(ノード数が多くても引っかからない)。優先順位: ドラッグ中 > ホバー中 > 選択中
+  // ホバー強調: 他のノードは薄くせず、対象ノード・連携先ノードの枠線と、つながるエッジだけを少し強く表示する(変更する要素は数個のみで軽い)。
+  // 再描画せずDOMを直接更新する。優先順位: ドラッグ中 > ホバー中 > 選択中
+  const litRef = useRef([]);
   const applyFocus = () => {
     const svg = svgRef.current; if (!svg) return;
+    litRef.current.forEach(([el, kind]) => {
+      if (kind === "n") { el.removeAttribute("stroke"); el.removeAttribute("stroke-width"); }
+      else { el.setAttribute("stroke", el.getAttribute("data-hold") === "1" ? "#E39A1F" : "#9FB0CC"); el.setAttribute("stroke-width", el.getAttribute("data-w")); el.setAttribute("opacity", 0.7); }
+    });
+    litRef.current = [];
     const f = draggingId || hoverRef.current || selId || null;
-    const nb = (f && adj[f]) || new Set();
-    svg.querySelectorAll("[data-nid]").forEach(el => {
-      const id = el.getAttribute("data-nid"), dim = el.getAttribute("data-dim") === "1";
-      let op = dim ? 0.22 : 1;
-      if (f && id !== f && !nb.has(id)) op = Math.min(op, 0.8);
-      el.style.opacity = op;
+    if (!f) return;
+    const nb = adj[f] || new Set();
+    svg.querySelectorAll(`[data-ea="${f}"], [data-eb="${f}"]`).forEach(el => {
+      el.setAttribute("stroke", el.getAttribute("data-hold") === "1" ? "#E39A1F" : NX.accent);
+      el.setAttribute("stroke-width", parseFloat(el.getAttribute("data-w")) + 1.2);
+      el.setAttribute("opacity", 1);
+      litRef.current.push([el, "e"]);
     });
-    svg.querySelectorAll("[data-cid]").forEach(el => {
-      const id = el.getAttribute("data-cid"), dim = el.getAttribute("data-dim") === "1";
-      el.style.opacity = dim ? 0.25 : (f && id !== f && !nb.has(id)) ? 0.76 : 0.95;
-    });
-    svg.querySelectorAll("[data-ea]").forEach(el => {
-      const a = el.getAttribute("data-ea"), b = el.getAttribute("data-eb"), hold = el.getAttribute("data-hold") === "1";
-      const hot = !!f && (a === f || b === f), w = parseFloat(el.getAttribute("data-w"));
-      el.style.opacity = hot ? 1 : f ? 0.56 : 0.7;
-      el.setAttribute("stroke", hold ? "#E39A1F" : hot ? NX.accent : "#9FB0CC");
-      el.setAttribute("stroke-width", hot ? w + 1 : w);
+    [f, ...nb].forEach(id => {
+      const el = svg.querySelector(`[data-main="${id}"]`); if (!el) return;
+      el.setAttribute("stroke", NX.accent); el.setAttribute("stroke-width", id === f ? 2.6 : 1.8);
+      litRef.current.push([el, "n"]);
     });
   };
   useEffect(applyFocus); // 描画のたびに現在の強調状態を再適用する
@@ -1090,7 +1091,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           const r = nodeR(n) + (isDragging ? 2 : 0);
           const dim = !matches(n);
           return (
-            <g key={n.id} data-nid={n.id} data-dim={dim ? "1" : "0"} opacity={dim ? 0.22 : 1} style={{ transition: "opacity 0.1s", cursor: draggable ? (isDragging ? "grabbing" : "grab") : "pointer" }}
+            <g key={n.id} data-nid={n.id} data-dim={dim ? "1" : "0"} opacity={dim ? 0.22 : 1} style={{ cursor: draggable ? (isDragging ? "grabbing" : "grab") : "pointer" }}
               onClick={() => { if (dragMoved.current) { dragMoved.current = false; return; } onSelectNode?.(isSel ? null : n); }}
               onMouseDown={(e) => { if (!draggable) return; e.stopPropagation(); dragMoved.current = false; setDraggingId(n.id); }}
               onMouseEnter={(e) => {
@@ -1100,7 +1101,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
               onMouseLeave={() => { hoverRef.current = null; hideTip(); applyFocus(); }}
             >
               {isSel && <circle cx={p.x} cy={p.y} r={r + 5} fill="none" stroke={NX.accent} strokeWidth={3} />}
-              <circle cx={p.x} cy={p.y} r={r} fill={colorFor(n)} filter={`url(#${fid})`} />
+              <circle data-main={n.id} cx={p.x} cy={p.y} r={r} fill={colorFor(n)} filter={`url(#${fid})`} />
               {n.orbit === 0 && (
                 <text x={p.x} y={p.y} textAnchor="middle" dominantBaseline="central" fontSize={isPage ? 17 : 12} fontWeight={700} fill="#fff" style={{ pointerEvents: "none" }}>PM</text>
               )}
@@ -1113,7 +1114,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           const catId = CATEGORY_TO_ID[n.category] || "concept";
           if (!(activeFilter === "all" || catId === activeFilter)) return null;
           const code = codeMode === "abbr" ? `#${codeOf[n.id]?.num}_${nodeAbbr(n)}` : codeMode === "num" ? `#${codeOf[n.id]?.num}` : codeOf[n.id]?.core;
-          return <text key={"c" + n.id} data-cid={n.id} data-dim={matches(n) ? "0" : "1"} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={matches(n) ? 0.95 : 0.25} style={{ pointerEvents: "none", transition: "opacity 0.1s" }}>{code}</text>;
+          return <text key={"c" + n.id} data-cid={n.id} data-dim={matches(n) ? "0" : "1"} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={matches(n) ? 0.95 : 0.25} style={{ pointerEvents: "none" }}>{code}</text>;
         })}
       </svg>
 
