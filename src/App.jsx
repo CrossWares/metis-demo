@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { supabase } from "./supabaseClient";
+import { startI18n, applyLang, readLang, saveLang } from "./i18n";
+const aiLang = () => (readLang() === "ja" ? "Japanese" : "English");   // language the AI should write in (follows the UI language)
 
 // Legacy token names kept so existing components keep working, but every value now belongs to the new design language:
 // cobalt accent (human), green = healthy (thing), cool grays for text and lines.
@@ -162,7 +164,7 @@ JSON format to return (only these keys):
 {"intent":"remember|status|none",
  "nodes":[{"id":"node name (short noun)","category":"Concept|Organization|Process|Issue|Artifact","importance":"high|medium|low"}],
  "edges":[{"source":"node name","target":"node name","edge_type":"Structural|Dependency|Temporal|Governance|Knowledge","direction":"→|↔","strength":number 0.0-1.0,"frequency":"daily|weekly|per-phase|event-driven|once","label":"verb phrase","note":"grounds (within 12 words)"}]}
-When intent is not "remember", nodes/edges may be empty arrays. At most 5 nodes and 6 edges. Write node names in English.`;
+When intent is not "remember", nodes/edges may be empty arrays. At most 5 nodes and 6 edges. Write node names in ${aiLang()}.`;
 }
 
 // Claude Extraction用の共通システムプロンプト(Excel Edge Ontology準拠、5Category)。
@@ -191,7 +193,7 @@ Existing nodes (do not duplicate; reuse them as source/target wherever possible.
 JSON format to return (only these keys):
 {"nodes":[{"id":"node name (short noun, consistent with existing nodes)","category":"Concept|Organization|Process|Issue|Artifact","importance":"high|medium|low"}],
  "edges":[{"source":"node name","target":"node name","edge_type":"Structural|Dependency|Temporal|Governance|Knowledge","direction":"→|↔","strength":number from 0.0 to 1.0,"frequency":"daily|weekly|per-phase|event-driven|once","label":"verb phrase","note":"summary of the grounds (within 12 words)"}]}
-Accuracy may be somewhat low. Structure what you can read on a best-effort basis. Limit to at most 12 nodes and 18 edges. If no relations can be read, return empty arrays. Write node names in English.`;
+Accuracy may be somewhat low. Structure what you can read on a best-effort basis. Limit to at most 12 nodes and 18 edges. If no relations can be read, return empty arrays. Write node names in ${aiLang()}.`;
 }
 
 function createEmptyProject(overrides = {}) {
@@ -969,8 +971,10 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   }).filter(e => e && pos[e.a] && pos[e.b]);
 
   const selId = selectedNode?.id;
+  // ハイライト対象: ドラッグ中 > マウスオーバー > 選択中 の順。対象ノードと、エッジでつながる連携先ノードを強調し、それ以外は薄くする
+  const focusId = draggingId || hoveredId || selId || null;
   const neighbors = new Set();
-  if (selId) resolvedEdges.forEach(e => { if (e.a === selId) neighbors.add(e.b); if (e.b === selId) neighbors.add(e.a); });
+  if (focusId) resolvedEdges.forEach(e => { if (e.a === focusId) neighbors.add(e.b); if (e.b === focusId) neighbors.add(e.a); });
   const q = (query || "").trim().toLowerCase();
   const qNum = q.replace(/^#/, "");
   const matches = (n) => !q || String(n.label || n.id).toLowerCase().includes(q) || String(n.id).toLowerCase().includes(q)
@@ -1032,26 +1036,29 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
         {isPage && Array.from({ length: Math.min(LV, maxOrbit) }, (_, i) => i + 1).map(o => (
           <text key={"lv" + o} x={cx + 4} y={cy - rFromOrbit(o) - 4} fontSize={9} fontWeight={600} fill="#9AA5BA" style={{ pointerEvents: "none", letterSpacing: "0.04em" }}>Lv{o}</text>
         ))}
-        {resolvedEdges.map((e, i) => {
+        {[false, true].map(hotPass => resolvedEdges.map((e, i) => {
           const na = nodes.find(n => n.id === e.a), nb = nodes.find(n => n.id === e.b);
           const relevant = activeFilter === "all" || (CATEGORY_TO_ID[na?.category] === activeFilter && CATEGORY_TO_ID[nb?.category] === activeFilter);
           if (!relevant) return null;
-          const hot = selId && (e.a === selId || e.b === selId);
+          const hot = !!focusId && (e.a === focusId || e.b === focusId);
+          if (hot !== hotPass) return null; // 強調するエッジは最前面に描く
           return (
-            <line key={i} x1={pos[e.a].x} y1={pos[e.a].y} x2={pos[e.b].x} y2={pos[e.b].y}
-              stroke={e.hold ? "#E39A1F" : hot ? NX.accent : "#9FB0CC"} strokeWidth={hot ? 2 : Math.max(0.8, e.w * 0.3)}
-              strokeDasharray={e.hold ? "5 4" : undefined} opacity={selId && !hot ? 0.3 : 0.7} />
+            <line key={(hotPass ? "h" : "n") + i} x1={pos[e.a].x} y1={pos[e.a].y} x2={pos[e.b].x} y2={pos[e.b].y}
+              stroke={e.hold ? "#E39A1F" : hot ? NX.accent : "#9FB0CC"} strokeWidth={hot ? Math.max(2.2, e.w * 0.3 + 1) : Math.max(0.8, e.w * 0.3)}
+              strokeDasharray={e.hold ? "5 4" : undefined} opacity={hot ? 1 : focusId ? 0.1 : 0.7} />
           );
-        })}
+        }))}
         {[...nodes.filter(isOuter), ...nodes.filter(n => !isOuter(n))].map((n) => {
           const p = pos[n.id]; if (!p) return null;
           const catId = CATEGORY_TO_ID[n.category] || "concept";
           if (!(activeFilter === "all" || catId === activeFilter || n.orbit === 0)) return null;
           const isHov = hoveredId === n.id, isSel = selId === n.id, isDragging = draggingId === n.id;
           const r = nodeR(n) + (isHov || isDragging ? 2 : 0);
+          const isNb = neighbors.has(n.id);
           const dim = !matches(n);
+          const faded = !!focusId && n.id !== focusId && !isNb;
           return (
-            <g key={n.id} opacity={dim ? 0.22 : 1} style={{ cursor: draggable ? (isDragging ? "grabbing" : "grab") : "pointer" }}
+            <g key={n.id} opacity={dim ? 0.22 : faded ? 0.15 : 1} style={{ cursor: draggable ? (isDragging ? "grabbing" : "grab") : "pointer" }}
               onClick={() => { if (dragMoved.current) { dragMoved.current = false; return; } onSelectNode?.(isSel ? null : n); }}
               onMouseDown={(e) => { if (!draggable) return; e.stopPropagation(); dragMoved.current = false; setDraggingId(n.id); }}
               onMouseEnter={(e) => {
@@ -1063,6 +1070,8 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
               onMouseLeave={() => { setHoveredId(null); setTooltip(null); }}
             >
               {isSel && <circle cx={p.x} cy={p.y} r={r + 5} fill="none" stroke={NX.accent} strokeWidth={3} />}
+              {isNb && <circle cx={p.x} cy={p.y} r={r + 4} fill="none" stroke={NX.accent} strokeWidth={2} />}
+              {isHov && !isSel && <circle cx={p.x} cy={p.y} r={r + 5} fill="none" stroke={NX.accent} strokeWidth={3} />}
               <circle cx={p.x} cy={p.y} r={r} fill={colorFor(n)} filter={`url(#${fid})`} />
               {n.orbit === 0 && (
                 <text x={p.x} y={p.y} textAnchor="middle" dominantBaseline="central" fontSize={isPage ? 17 : 12} fontWeight={700} fill="#fff" style={{ pointerEvents: "none" }}>PM</text>
@@ -1076,7 +1085,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           const catId = CATEGORY_TO_ID[n.category] || "concept";
           if (!(activeFilter === "all" || catId === activeFilter)) return null;
           const code = codeMode === "abbr" ? `#${codeOf[n.id]?.num}_${nodeAbbr(n)}` : codeMode === "num" ? `#${codeOf[n.id]?.num}` : codeOf[n.id]?.core;
-          return <text key={"c" + n.id} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={matches(n) ? 0.95 : 0.25} style={{ pointerEvents: "none" }}>{code}</text>;
+          return <text key={"c" + n.id} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={!matches(n) ? 0.25 : (focusId && n.id !== focusId && !neighbors.has(n.id)) ? 0.15 : 0.95} style={{ pointerEvents: "none" }}>{code}</text>;
         })}
       </svg>
 
@@ -3292,7 +3301,7 @@ function GhostSearch({ project, visible, onClose, onApplyData, onApplyGravity, i
           return `${label}=${n.name}${parts.length ? "(" + parts.join("/") + ")" : ""}`;
         }).join(" / ")
       : "Not entered";
-    return `You are the AI assistant of the PMO Intelligence platform "Metis". Answer in English, using the project data below.
+    return `You are the AI assistant of the PMO Intelligence platform "Metis". Answer in ${aiLang()}, using the project data below.
 For readability, always break the answer into paragraphs, with a blank line every 2-3 sentences. Do not cram everything into one paragraph; if there are several factors, explain each in its own paragraph. Do not use Markdown headings or decoration (such as # or **).
 How to treat the team-structure data: each role's scope (Scope), notes, external-vendor flag and open-issue flag are qualitative signals of how important that person is. Numeric weighting is not designed yet, so do not treat them as a strict score; treat them as qualitative evidence: the more a person has a broad scope, many notes or open issues, and several important dependencies, the more likely they are important to running the project / a key person. Do not assert; give your grounds, for example "this person has many of these signals, so they may be a key person".
 ${p.code} ${p.name} / score ${p.score} (S:${p.staticScore} D:${p.dynamicScore}) / ${p.status} / PM:${p.owner} / ${p.daysLeft} days left / progress ${p.progress}%
@@ -3358,7 +3367,7 @@ The result must be one of: "schedule" (WBS, Gantt chart, schedule), "stakeholder
 When type is "schedule", also return a tasks array in this format (reasonable guesses are fine for anything you cannot read; accuracy may be low):
 tasks: [{"id":"t1","name":"task name","assignee":"assignee name (empty string if unknown)","start":"YYYY-MM-DD","end":"YYYY-MM-DD","progress":number 0-100,"status":"done|active|delay|pending"}]
 
-JSON format to return: {"type":"schedule","message":"...","confidence":"high","tasks":[...]} (the tasks key may be omitted for stakeholders/unknown). Write "message" in English.`,
+JSON format to return: {"type":"schedule","message":"...","confidence":"high","tasks":[...]} (the tasks key may be omitted for stakeholders/unknown). Write "message" in ${aiLang()}.`,
           messages:[{ role:"user", content:`CSV header: ${headerStr}
 First 15 of ${rows.length} rows: ${rows.slice(0,15).map(r=>Object.values(r).join(",")).join(" / ")}` }] }) });
       const data = await res.json();
@@ -4118,7 +4127,7 @@ function NextActionsCard({ project, gNodes, cache, setCache }) {
       const res = await fetch("/api/claude", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ model: "claude-sonnet-4-6", max_tokens: 900,
           system: `You are the assistant for the PMO Intelligence platform "Metis". From the project's current data, propose up to 3 things the PM should do next, highest priority first.
-Go beyond predicting risk: state a concrete next move (who, what, how). Do not invent facts that are not in the data. Write in English.
+Go beyond predicting risk: state a concrete next move (who, what, how). Do not invent facts that are not in the data. Write in ${aiLang()}.
 Reply with JSON only (no preface, no explanation, no code block): {"actions":[{"title":"an action in about 12 words","reason":"the evidence for it in about 15 words"}]}`,
           messages: [{ role: "user", content: buildNextActionContext(project, gNodes) }] }) });
       const data = await res.json();
@@ -4438,6 +4447,7 @@ function ScheduleView({ project, onChange }) {
     setDrag(null);
   };
 
+  const patch = (id, ch) => commit(items.map(i => i.id === id ? { ...i, ...ch } : i));
   const setBaseline = () => { commit(items.map(i => ({ ...i, baselineStart: i.plannedStart, baselineEnd: i.plannedEnd }))); setConfirmBase(false); };
   const deleteItem = (id) => { setWhatIf(null); setSelId(null); commit(src.items.filter(i => i.id !== id).map(i => (i.deps || []).includes(id) ? { ...i, deps: i.deps.filter(d => d !== id) } : i)); };
   const addItem = (lane) => {
@@ -4894,6 +4904,9 @@ export default function App() {
   const [sortBy, setSortBy] = useState("created_desc"); // created_desc | created_asc | score_asc | name_asc
   const [showArchived, setShowArchived] = useState(false); // Project選択: アクティブ/Archive表示切替
   const [pickerOpen, setPickerOpen] = useState(false);   // ヘッダーのProject選択ポップオーバー
+  const [lang, setLang] = useState(readLang), langRef = useRef(lang);   // UI language: "en" | "ja" (the icon rail stays English)
+  useEffect(() => startI18n(document.body, () => langRef.current), []);
+  useEffect(() => { langRef.current = lang; saveLang(lang); try { document.documentElement.lang = lang; } catch {} applyLang(document.body, lang); }, [lang]);
   const [acctOpen, setAcctOpen] = useState(false);       // アイコンバーのアカウントメニュー
   const [dropNote, setDropNote] = useState("");          // TopのDrop zoneの受け取り結果
   const [ghostIncoming, setGhostIncoming] = useState(null); // Drop zoneからGhostへ渡すファイル
@@ -5162,7 +5175,7 @@ export default function App() {
       <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js" />
 
       {/* ICON RAIL */}
-      <nav aria-label="Main navigation" style={{ flex: "0 0 84px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "20px 0", background: `linear-gradient(185deg, ${NX.rail1}, ${NX.rail2})`, boxShadow: "4px 0 22px rgba(15,47,196,0.28)", position: "relative", zIndex: 5 }}>
+      <nav aria-label="Main navigation" data-i18n="off" style={{ flex: "0 0 84px", display: "flex", flexDirection: "column", alignItems: "center", gap: 6, padding: "20px 0", background: `linear-gradient(185deg, ${NX.rail1}, ${NX.rail2})`, boxShadow: "4px 0 22px rgba(15,47,196,0.28)", position: "relative", zIndex: 5 }}>
         <div role="img" aria-label="Metis" style={{ width: 68, height: 48, display: "flex", alignItems: "center", justifyContent: "center", marginBottom: 14 }}>
           <svg width="41" height="28" viewBox="30 50 144 100" aria-hidden="true" style={{ display: "block" }}>
             <g transform="translate(80,100)" stroke="#fff" strokeWidth="7.65" fill="none" strokeLinejoin="miter">
@@ -5278,6 +5291,13 @@ export default function App() {
             <div style={{ position: "absolute", right: 0, top: "calc(100% + 10px)", width: 250, zIndex: 41, ...card, padding: "14px 16px", boxShadow: "0 12px 32px rgba(13,21,48,0.18)" }}>
               <div style={{ fontSize: 11, color: NX.weak, fontWeight: 600, letterSpacing: "0.06em", marginBottom: 4 }}>SIGNED IN AS</div>
               <div style={{ fontSize: 13.5, color: NX.text, wordBreak: "break-all", marginBottom: 12 }}>{session.user.email}</div>
+              <div style={{ fontSize: 11, color: NX.weak, fontWeight: 600, letterSpacing: "0.06em", marginBottom: 6 }}>LANGUAGE</div>
+              <div data-i18n="off" role="group" aria-label="Language" style={{ display: "flex", gap: 2, padding: 3, borderRadius: 999, background: "#EEF1F6", marginBottom: 12 }}>
+                {[["ja", "日本語"], ["en", "English"]].map(([k, label]) => (
+                  <button key={k} type="button" aria-pressed={lang === k} onClick={() => setLang(k)}
+                    style={{ flex: 1, padding: "6px 0", border: "none", borderRadius: 999, background: lang === k ? "#fff" : "transparent", boxShadow: lang === k ? "0 1px 3px rgba(13,21,48,0.14)" : "none", color: lang === k ? NX.text : NX.sub, fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>{label}</button>
+                ))}
+              </div>
               <button onClick={handleLogout} style={{ width: "100%", padding: "8px 0", fontSize: 13, fontWeight: 600, color: NX.sub, background: "#fff", border: `1px solid #D9E0EC`, borderRadius: 999, cursor: "pointer", fontFamily: "inherit" }}>Log out</button>
               <div style={{ fontSize: 11, color: NX.weak, marginTop: 10, textAlign: "center" }}>Metis alpha v0.3.0</div>
             </div>
