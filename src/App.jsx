@@ -807,8 +807,8 @@ function nodeAbbr(n) {
 function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulate, draggable = true, size = "page", query = "" }) {
   const isPage = size === "page";
   const [activeFilter, setActiveFilter] = useState("all");
-  const [hoveredId, setHoveredId] = useState(null);
-  const [tooltip, setTooltip] = useState(null);
+  const hoverRef = useRef(null); // ホバー中のノードID。再描画を起こさず、DOMを直接更新して軽く動かす
+  const tipRef = useRef(null);
   const [dragPos, setDragPos] = useState({}); // { nodeId: {x,y} } ドラッグで動かした位置の上書き
   const [draggingId, setDraggingId] = useState(null);
   const codeMode = "abbr"; // grey caption under every node: "#085_WBS"
@@ -954,8 +954,20 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   };
   const handlePointerMove = (e) => {
     if (draggingId) { dragMoved.current = true; setDragPos(prev => ({ ...prev, [draggingId]: toSvgCoords(e) })); return; }
-    setTooltip(t => t && { ...t, x: e.clientX - (wrapRef.current?.getBoundingClientRect().left || 0) + 12, y: e.clientY - (wrapRef.current?.getBoundingClientRect().top || 0) - 12 });
+    moveTip(e);
   };
+  const moveTip = (e) => {
+    const t = tipRef.current, rect = wrapRef.current?.getBoundingClientRect();
+    if (t && rect && t.style.display !== "none") { t.style.left = (e.clientX - rect.left + 12) + "px"; t.style.top = (e.clientY - rect.top - 12) + "px"; }
+  };
+  const esc = (v) => String(v ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const showTip = (n, e) => {
+    const t = tipRef.current; if (!t) return;
+    const c = displayCoupling(n);
+    t.innerHTML = `<b style="font-weight:600">${esc(n.label || n.id)}</b>　${esc(n.category)}　coupling ${esc(c?.toFixed?.(1) ?? c)}${isSimulating ? " (est.)" : ""}`;
+    t.style.display = "block"; moveTip(e);
+  };
+  const hideTip = () => { if (tipRef.current) tipRef.current.style.display = "none"; };
   const handleReset = () => setDragPos({});
 
   const colorFor = (n) => n.orbit === 0 ? NX.pm : (CAT_NEW[n.category] || "#8EA1C2");
@@ -971,10 +983,33 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
   }).filter(e => e && pos[e.a] && pos[e.b]);
 
   const selId = selectedNode?.id;
-  // ハイライト対象: ドラッグ中 > マウスオーバー > 選択中 の順。対象ノードと、エッジでつながる連携先ノードを強調し、それ以外は薄くする
-  const focusId = draggingId || hoveredId || selId || null;
-  const neighbors = new Set();
-  if (focusId) resolvedEdges.forEach(e => { if (e.a === focusId) neighbors.add(e.b); if (e.b === focusId) neighbors.add(e.a); });
+  const adj = {};
+  resolvedEdges.forEach(e => { (adj[e.a] = adj[e.a] || new Set()).add(e.b); (adj[e.b] = adj[e.b] || new Set()).add(e.a); });
+  // ホバー強調: 軽い演出にとどめる。対象ノードと連携先は通常表示のまま、それ以外を少し薄くし、つながるエッジだけ青にする。
+  // 再描画せずDOMを直接更新する(ノード数が多くても引っかからない)。優先順位: ドラッグ中 > ホバー中 > 選択中
+  const applyFocus = () => {
+    const svg = svgRef.current; if (!svg) return;
+    const f = draggingId || hoverRef.current || selId || null;
+    const nb = (f && adj[f]) || new Set();
+    svg.querySelectorAll("[data-nid]").forEach(el => {
+      const id = el.getAttribute("data-nid"), dim = el.getAttribute("data-dim") === "1";
+      let op = dim ? 0.22 : 1;
+      if (f && id !== f && !nb.has(id)) op = Math.min(op, 0.8);
+      el.style.opacity = op;
+    });
+    svg.querySelectorAll("[data-cid]").forEach(el => {
+      const id = el.getAttribute("data-cid"), dim = el.getAttribute("data-dim") === "1";
+      el.style.opacity = dim ? 0.25 : (f && id !== f && !nb.has(id)) ? 0.76 : 0.95;
+    });
+    svg.querySelectorAll("[data-ea]").forEach(el => {
+      const a = el.getAttribute("data-ea"), b = el.getAttribute("data-eb"), hold = el.getAttribute("data-hold") === "1";
+      const hot = !!f && (a === f || b === f), w = parseFloat(el.getAttribute("data-w"));
+      el.style.opacity = hot ? 1 : f ? 0.56 : 0.7;
+      el.setAttribute("stroke", hold ? "#E39A1F" : hot ? NX.accent : "#9FB0CC");
+      el.setAttribute("stroke-width", hot ? w + 1 : w);
+    });
+  };
+  useEffect(applyFocus); // 描画のたびに現在の強調状態を再適用する
   const q = (query || "").trim().toLowerCase();
   const qNum = q.replace(/^#/, "");
   const matches = (n) => !q || String(n.label || n.id).toLowerCase().includes(q) || String(n.id).toLowerCase().includes(q)
@@ -1023,7 +1058,7 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
       <svg ref={svgRef} viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block", maxHeight: isPage ? "max(480px, calc(100vh / var(--ui-scale, 1) - 290px))" : undefined, cursor: draggingId ? "grabbing" : "default", userSelect: "none" }}
         onMouseMove={handlePointerMove}
         onMouseUp={() => setDraggingId(null)}
-        onMouseLeave={() => { setDraggingId(null); setHoveredId(null); setTooltip(null); }}>
+        onMouseLeave={() => { setDraggingId(null); hoverRef.current = null; hideTip(); applyFocus(); }}>
         <defs>
           <filter id={fid} x="-40%" y="-40%" width="180%" height="180%">
             <feDropShadow dx="0" dy="2" stdDeviation="3" floodColor="#0D1530" floodOpacity="0.20" />
@@ -1036,42 +1071,35 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
         {isPage && Array.from({ length: Math.min(LV, maxOrbit) }, (_, i) => i + 1).map(o => (
           <text key={"lv" + o} x={cx + 4} y={cy - rFromOrbit(o) - 4} fontSize={9} fontWeight={600} fill="#9AA5BA" style={{ pointerEvents: "none", letterSpacing: "0.04em" }}>Lv{o}</text>
         ))}
-        {[false, true].map(hotPass => resolvedEdges.map((e, i) => {
+        {resolvedEdges.map((e, i) => {
           const na = nodes.find(n => n.id === e.a), nb = nodes.find(n => n.id === e.b);
           const relevant = activeFilter === "all" || (CATEGORY_TO_ID[na?.category] === activeFilter && CATEGORY_TO_ID[nb?.category] === activeFilter);
           if (!relevant) return null;
-          const hot = !!focusId && (e.a === focusId || e.b === focusId);
-          if (hot !== hotPass) return null; // 強調するエッジは最前面に描く
+          const w = Math.max(0.8, e.w * 0.3);
           return (
-            <line key={(hotPass ? "h" : "n") + i} x1={pos[e.a].x} y1={pos[e.a].y} x2={pos[e.b].x} y2={pos[e.b].y}
-              stroke={e.hold ? "#E39A1F" : hot ? NX.accent : "#9FB0CC"} strokeWidth={hot ? Math.max(2.2, e.w * 0.3 + 1) : Math.max(0.8, e.w * 0.3)}
-              strokeDasharray={e.hold ? "5 4" : undefined} opacity={hot ? 1 : focusId ? 0.1 : 0.7} />
+            <line key={i} data-ea={e.a} data-eb={e.b} data-hold={e.hold ? "1" : "0"} data-w={w} x1={pos[e.a].x} y1={pos[e.a].y} x2={pos[e.b].x} y2={pos[e.b].y}
+              stroke={e.hold ? "#E39A1F" : "#9FB0CC"} strokeWidth={w}
+              strokeDasharray={e.hold ? "5 4" : undefined} opacity={0.7} style={{ transition: "opacity 0.1s" }} />
           );
-        }))}
+        })}
         {[...nodes.filter(isOuter), ...nodes.filter(n => !isOuter(n))].map((n) => {
           const p = pos[n.id]; if (!p) return null;
           const catId = CATEGORY_TO_ID[n.category] || "concept";
           if (!(activeFilter === "all" || catId === activeFilter || n.orbit === 0)) return null;
-          const isHov = hoveredId === n.id, isSel = selId === n.id, isDragging = draggingId === n.id;
-          const r = nodeR(n) + (isHov || isDragging ? 2 : 0);
-          const isNb = neighbors.has(n.id);
+          const isSel = selId === n.id, isDragging = draggingId === n.id;
+          const r = nodeR(n) + (isDragging ? 2 : 0);
           const dim = !matches(n);
-          const faded = !!focusId && n.id !== focusId && !isNb;
           return (
-            <g key={n.id} opacity={dim ? 0.22 : faded ? 0.15 : 1} style={{ cursor: draggable ? (isDragging ? "grabbing" : "grab") : "pointer" }}
+            <g key={n.id} data-nid={n.id} data-dim={dim ? "1" : "0"} opacity={dim ? 0.22 : 1} style={{ transition: "opacity 0.1s", cursor: draggable ? (isDragging ? "grabbing" : "grab") : "pointer" }}
               onClick={() => { if (dragMoved.current) { dragMoved.current = false; return; } onSelectNode?.(isSel ? null : n); }}
               onMouseDown={(e) => { if (!draggable) return; e.stopPropagation(); dragMoved.current = false; setDraggingId(n.id); }}
               onMouseEnter={(e) => {
                 if (draggingId) return;
-                setHoveredId(n.id);
-                const rect = wrapRef.current?.getBoundingClientRect();
-                if (rect) setTooltip({ label: n.label || n.id, cat: n.category, coupling: displayCoupling(n), x: e.clientX - rect.left + 12, y: e.clientY - rect.top - 12 });
+                hoverRef.current = n.id; showTip(n, e); applyFocus();
               }}
-              onMouseLeave={() => { setHoveredId(null); setTooltip(null); }}
+              onMouseLeave={() => { hoverRef.current = null; hideTip(); applyFocus(); }}
             >
               {isSel && <circle cx={p.x} cy={p.y} r={r + 5} fill="none" stroke={NX.accent} strokeWidth={3} />}
-              {isNb && <circle cx={p.x} cy={p.y} r={r + 4} fill="none" stroke={NX.accent} strokeWidth={2} />}
-              {isHov && !isSel && <circle cx={p.x} cy={p.y} r={r + 5} fill="none" stroke={NX.accent} strokeWidth={3} />}
               <circle cx={p.x} cy={p.y} r={r} fill={colorFor(n)} filter={`url(#${fid})`} />
               {n.orbit === 0 && (
                 <text x={p.x} y={p.y} textAnchor="middle" dominantBaseline="central" fontSize={isPage ? 17 : 12} fontWeight={700} fill="#fff" style={{ pointerEvents: "none" }}>PM</text>
@@ -1085,15 +1113,11 @@ function GravityGraphInner({ nodes, edges, selectedNode, onSelectNode, onSimulat
           const catId = CATEGORY_TO_ID[n.category] || "concept";
           if (!(activeFilter === "all" || catId === activeFilter)) return null;
           const code = codeMode === "abbr" ? `#${codeOf[n.id]?.num}_${nodeAbbr(n)}` : codeMode === "num" ? `#${codeOf[n.id]?.num}` : codeOf[n.id]?.core;
-          return <text key={"c" + n.id} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={!matches(n) ? 0.25 : (focusId && n.id !== focusId && !neighbors.has(n.id)) ? 0.15 : 0.95} style={{ pointerEvents: "none" }}>{code}</text>;
+          return <text key={"c" + n.id} data-cid={n.id} data-dim={matches(n) ? "0" : "1"} x={p.x} y={p.y + nodeR(n) + 9} textAnchor="middle" fontSize={8.5} fill="#9AA5BA" opacity={matches(n) ? 0.95 : 0.25} style={{ pointerEvents: "none", transition: "opacity 0.1s" }}>{code}</text>;
         })}
       </svg>
 
-      {tooltip && (
-        <div style={{ position: "absolute", left: tooltip.x, top: tooltip.y, background: "#fff", color: "#2A3350", border: `1px solid ${NX.line}`, boxShadow: "0 4px 14px rgba(13,21,48,0.14)", fontSize: 12, padding: "6px 10px", borderRadius: 10, pointerEvents: "none", whiteSpace: "nowrap", zIndex: 10 }}>
-          <b style={{ fontWeight: 600 }}>{tooltip.label}</b>　{tooltip.cat}　coupling {tooltip.coupling?.toFixed?.(1) ?? tooltip.coupling}{isSimulating ? " (est.)" : ""}
-        </div>
-      )}
+      <div ref={tipRef} style={{ display: "none", position: "absolute", left: 0, top: 0, background: "#fff", color: "#2A3350", border: `1px solid ${NX.line}`, boxShadow: "0 4px 14px rgba(13,21,48,0.14)", fontSize: 12, padding: "6px 10px", borderRadius: 10, pointerEvents: "none", whiteSpace: "nowrap", zIndex: 10 }} />
       {isPage && draggable && isSimulating && (
         <div style={{ fontSize: 12, color: NX.weak, marginTop: 8 }}>
           Nodes placed closer together are assumed to be more strongly related; coupling and ranking are estimated from this layout. Your data is not changed.
